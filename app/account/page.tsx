@@ -11,10 +11,11 @@ import {
   ChevronRight,
   Sparkles,
   Phone,
+  Mail,
   LogOut,
   CheckCircle2,
 } from 'lucide-react';
-import { AppStore, normalizePhone } from '../../lib/store';
+import { AppStore, normalizeEmail, normalizePhone } from '../../lib/store';
 import { Booking, CustomerUser } from '../../lib/types';
 import { GamerAvatar } from '../../components/profile-menu';
 import { SessionCountdown } from '../../components/timer/session-countdown';
@@ -29,13 +30,17 @@ export default function AccountPage() {
     setCurrentUser(user);
     if (user) {
       const allBookings = AppStore.getBookings();
-      const userPhone = normalizePhone(user.phone);
+      const userEmail = normalizeEmail(user.email);
+      const userPhone = user.phone ? normalizePhone(user.phone) : '';
       const userBookings = allBookings.filter(
-        (b) => normalizePhone(b.customer_phone) === userPhone || b.customer_id === user.id
+        (b) =>
+          b.customer_id === user.id ||
+          (userEmail && b.customer_email && normalizeEmail(b.customer_email) === userEmail) ||
+          (userPhone && b.customer_phone && normalizePhone(b.customer_phone) === userPhone)
       );
-      setBookings(userBookings.length > 0 ? userBookings : allBookings);
+      setBookings(userBookings);
     } else {
-      setBookings(AppStore.getBookings());
+      setBookings([]);
     }
   };
 
@@ -110,17 +115,17 @@ export default function AccountPage() {
       <div className="max-w-md mx-auto px-4 py-20 text-center">
         <div className="glass-panel p-8 border-white/15 shadow-2xl">
           <div className="w-14 h-14 rounded-2xl bg-[#22E5FF]/20 text-[#22E5FF] flex items-center justify-center mx-auto mb-4">
-            <Phone className="w-7 h-7" />
+            <Mail className="w-7 h-7" />
           </div>
           <h2 className="text-xl font-extrabold text-white mb-2">Customer Login Required</h2>
           <p className="text-xs text-gray-400 mb-6 leading-relaxed">
-            Please connect your mobile number to view and track active PS5 console bookings in Kolhapur.
+            Please log in with your email address to view and track your active PS5 console bookings in Kolhapur.
           </p>
           <Link
             href="/login?redirect=/account"
             className="w-full py-3.5 rounded-xl text-xs font-bold text-[#07090F] bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] shadow-lg shadow-[#2EE59D]/30 inline-flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform"
           >
-            Connect Mobile Number <ArrowRight className="w-4 h-4" />
+            Sign In with Email <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>
@@ -147,7 +152,10 @@ export default function AccountPage() {
               </span>
             </div>
             <p className="text-xs text-gray-400 mt-1 flex flex-wrap items-center gap-3">
-              <span className="font-mono text-gray-300">📱 +91 {currentUser.phone}</span>
+              <span className="font-mono text-gray-300">✉️ {currentUser.email}</span>
+              {currentUser.phone && (
+                <span className="font-mono text-gray-300">📱 +91 {currentUser.phone}</span>
+              )}
               {currentUser.preferred_area && (
                 <span className="flex items-center gap-1 text-[#22E5FF]">
                   <MapPin className="w-3 h-3" /> {currentUser.preferred_area}

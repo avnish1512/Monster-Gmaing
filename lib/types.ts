@@ -12,8 +12,8 @@ export interface GamerProfile {
 export interface CustomerUser {
   id: string;
   name: string;
-  phone: string;
-  email?: string;
+  email: string;
+  phone?: string;
   preferred_area?: string;
   address?: string;
   created_at: string;
@@ -100,6 +100,7 @@ export interface Booking {
   customer_id: string;
   customer_name: string;
   customer_phone: string;
+  customer_email?: string;
   console_id: string;
   plan_id?: string;
   plan_name: string;

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Gamepad2, Menu, X, Phone, Calendar, LogOut } from 'lucide-react';
+import { Gamepad2, Menu, X, Mail, Calendar, LogOut } from 'lucide-react';
 import { AppStore } from '../lib/store';
 import { TRANSLATIONS } from '../lib/kolhapur-data';
 import { CustomerUser } from '../lib/types';
@@ -107,8 +107,8 @@ export default function Navbar() {
                 href="/login"
                 className="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-[#2F6BFF] to-[#22E5FF] hover:scale-[1.02] active:scale-[0.98] text-white shadow-md shadow-[#2F6BFF]/30 transition-all"
               >
-                <Phone className="w-3.5 h-3.5" />
-                <span>Connect Mobile / Login</span>
+                <Mail className="w-3.5 h-3.5" />
+                <span>Client Login</span>
               </Link>
             )}
           </div>
@@ -198,8 +198,8 @@ export default function Navbar() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-[#2F6BFF] to-[#22E5FF] text-white font-bold text-xs shadow-md shadow-[#2F6BFF]/30"
                 >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>Connect Mobile / Login</span>
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Client Login</span>
                 </Link>
               )}
             </div>

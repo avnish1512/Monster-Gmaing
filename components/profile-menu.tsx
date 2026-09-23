@@ -99,9 +99,14 @@ export function ProfileMenu({ currentUser }: { currentUser: CustomerUser }) {
                   <CheckCircle2 className="w-2.5 h-2.5" /> Verified
                 </span>
               </div>
-              <p className="text-[10px] text-gray-400 font-mono mt-0.5 truncate">
-                +91 {currentUser.phone}
+              <p className="text-[10px] text-gray-300 font-mono mt-0.5 truncate">
+                {currentUser.email}
               </p>
+              {currentUser.phone && (
+                <p className="text-[10px] text-gray-400 font-mono truncate">
+                  +91 {currentUser.phone}
+                </p>
+              )}
               {currentUser.preferred_area && (
                 <p className="text-[10px] text-[#22E5FF] truncate mt-0.5">
                   {currentUser.preferred_area}

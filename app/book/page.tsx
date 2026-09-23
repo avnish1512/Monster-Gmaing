@@ -70,6 +70,7 @@ function BookingWizardContent() {
 
   // Step 5: Customer Details, Delivery & GPS
   const [fullName, setFullName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
   const [deliveryArea, setDeliveryArea] = useState<string>('Rajarampuri');
   const [address, setAddress] = useState<string>('');
@@ -90,7 +91,8 @@ function BookingWizardContent() {
     setCurrentUser(user);
     if (user) {
       setFullName(user.name);
-      setPhone(user.phone);
+      if (user.email) setEmail(user.email);
+      if (user.phone) setPhone(user.phone);
       if (user.preferred_area) setDeliveryArea(user.preferred_area);
       if (user.address) setAddress(user.address);
     }
@@ -282,6 +284,10 @@ function BookingWizardContent() {
         setErrorMsg('Please enter your full name.');
         return false;
       }
+      if (!email.trim() || !email.includes('@') || !email.includes('.')) {
+        setErrorMsg('Please enter a valid email address.');
+        return false;
+      }
       if (!phone.trim() || phone.trim().length < 10) {
         setErrorMsg('Please enter a valid 10-digit WhatsApp/mobile number.');
         return false;
@@ -332,6 +338,7 @@ function BookingWizardContent() {
         code: bookingCode,
         customer_id: currentUser ? currentUser.id : `cust-${Date.now()}`,
         customer_name: fullName.trim(),
+        customer_email: email.trim() || (currentUser ? currentUser.email : undefined),
         customer_phone: phone.trim(),
         console_id: selectedSlot?.assignedConsoleId || 'console-1',
         plan_name: `${selectedHours} Hours Session`,
@@ -811,22 +818,35 @@ function BookingWizardContent() {
             {currentUser && (
               <div className="p-3 rounded-xl bg-[#2EE59D]/10 border border-[#2EE59D]/30 flex items-center justify-between text-xs">
                 <span className="text-[#2EE59D] font-bold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Connected Account: {currentUser.name} (📱 +91 {currentUser.phone})
+                  <CheckCircle2 className="w-4 h-4" /> Connected Account: {currentUser.name} (✉️ {currentUser.email})
                 </span>
                 <span className="text-[10px] text-gray-400">Pre-filled</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-300 mb-1">
                   Full Name (as per ID) *
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Sourabh Patil"
+                  placeholder="e.g. Rahul Sharma"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  placeholder="gamer@gmail.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
                 />
               </div>

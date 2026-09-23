@@ -107,8 +107,9 @@ export default function AdminBookingsPage() {
       const q = search.toLowerCase();
       const matchCode = b.code.toLowerCase().includes(q);
       const matchName = b.customer_name.toLowerCase().includes(q);
-      const matchPhone = b.customer_phone.toLowerCase().includes(q);
-      if (!matchCode && !matchName && !matchPhone) return false;
+      const matchPhone = b.customer_phone?.toLowerCase().includes(q);
+      const matchEmail = b.customer_email?.toLowerCase().includes(q);
+      if (!matchCode && !matchName && !matchPhone && !matchEmail) return false;
     }
     return true;
   });
@@ -197,7 +198,9 @@ export default function AdminBookingsPage() {
                   </td>
                   <td className="p-3.5">
                     <p className="font-semibold text-white">{b.customer_name}</p>
-                    <p className="text-[10px] text-gray-400 font-mono">{b.customer_phone}</p>
+                    <p className="text-[10px] text-gray-400 font-mono">
+                      {b.customer_email ? `${b.customer_email} • ` : ''}{b.customer_phone}
+                    </p>
                   </td>
                   <td className="p-3.5">
                     <p className="text-white">{b.plan_name}</p>
@@ -300,7 +303,7 @@ export default function AdminBookingsPage() {
               Booking Inspection: {inspectBooking.code}
             </h3>
             <p className="text-xs text-gray-400 mb-4">
-              Customer: {inspectBooking.customer_name} ({inspectBooking.customer_phone})
+              Customer: {inspectBooking.customer_name} ({inspectBooking.customer_email ? `${inspectBooking.customer_email} • ` : ''}{inspectBooking.customer_phone})
             </p>
 
             {/* Handover & Live Session Timer Controller */}

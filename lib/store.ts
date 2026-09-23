@@ -34,33 +34,19 @@ const STORAGE_KEYS = {
 
 // Normalize Indian 10-digit phone
 export function normalizePhone(rawPhone: string): string {
-  const digits = rawPhone.replace(/\D/g, '');
+  const digits = (rawPhone || '').replace(/\D/g, '');
   if (digits.length >= 10) {
     return digits.slice(-10);
   }
   return digits;
 }
 
-export const INITIAL_USERS: CustomerUser[] = [
-  {
-    id: 'cust-1',
-    name: 'Sourabh Patil',
-    phone: '9822114455',
-    email: 'sourabh@example.com',
-    preferred_area: 'Rajarampuri',
-    address: 'Plot 42, 4th Lane, Rajarampuri, Kolhapur',
-    created_at: '2026-09-01T10:00:00.000Z',
-  },
-  {
-    id: 'cust-2',
-    name: 'Aditya Shinde',
-    phone: '9890123456',
-    email: 'aditya@example.com',
-    preferred_area: 'Tarabai Park',
-    address: 'Flat 301, Royal Enclave, Tarabai Park, Kolhapur',
-    created_at: '2026-09-10T12:00:00.000Z',
-  },
-];
+// Normalize email for case-insensitive lookup
+export function normalizeEmail(rawEmail: string): string {
+  return rawEmail ? rawEmail.trim().toLowerCase() : '';
+}
+
+export const INITIAL_USERS: CustomerUser[] = [];
 
 // Generate human-friendly booking code like OO7-4F7Q2
 export function generateBookingCode(): string {
@@ -72,108 +58,8 @@ export function generateBookingCode(): string {
   return `OO7-${randomPart}`;
 }
 
-// Sample seed bookings for realistic demo
-const SAMPLE_BOOKINGS: Booking[] = [
-  {
-    id: 'b-demo-1',
-    code: 'OO7-8M2Q4',
-    customer_id: 'cust-1',
-    customer_name: 'Sourabh Patil',
-    customer_phone: '+919822114455',
-    console_id: 'console-1',
-    plan_id: 'hours-3',
-    plan_name: '3 Hours Session',
-    plan_tier: 'standard',
-    plan_hours: 3,
-    start_at: new Date(Date.now() - 2 * 3600000).toISOString(),
-    end_at: new Date(Date.now() + 1 * 3600000).toISOString(),
-    hold_start: new Date(Date.now() - 3 * 3600000).toISOString(),
-    hold_end: new Date(Date.now() + 2 * 3600000).toISOString(),
-    delivery_area: 'Rajarampuri',
-    address: 'Plot 42, 4th Lane, Rajarampuri, Kolhapur',
-    pincode: '416008',
-    status: 'delivered',
-    session_started_at: new Date(Date.now() - 2 * 3600000).toISOString(),
-    session_ends_at: new Date(Date.now() + 1 * 3600000).toISOString(),
-    extension_hours: 0,
-    timer_status: 'active',
-    base_price_inr: 600, // 3 * 200
-    peak_surcharge_inr: 0,
-    addons_price_inr: 100, // 1 extra controller
-    delivery_fee_inr: 0, // Free delivery
-    total_inr: 700,
-    deposit_inr: 1000,
-    terms_version_id: 'v1',
-    terms_accepted_at: new Date(Date.now() - 4 * 3600000).toISOString(),
-    created_at: new Date(Date.now() - 4 * 3600000).toISOString(),
-    games: [INITIAL_GAMES[0], INITIAL_GAMES[3]],
-    addons: [{ addon_id: 'addon-controller', name: 'Extra DualSense Controller', qty: 1, price_inr: 100 }],
-  },
-  {
-    id: 'b-demo-2',
-    code: 'OO7-3W9X1',
-    customer_id: 'cust-2',
-    customer_name: 'Rohit Kadam',
-    customer_phone: '+919823007788',
-    console_id: 'console-2',
-    plan_id: 'hours-6',
-    plan_name: '6 Hours Session',
-    plan_tier: 'standard',
-    plan_hours: 6,
-    start_at: new Date(Date.now() + 24 * 3600000).toISOString(),
-    end_at: new Date(Date.now() + 30 * 3600000).toISOString(),
-    hold_start: new Date(Date.now() + 23 * 3600000).toISOString(),
-    hold_end: new Date(Date.now() + 31 * 3600000).toISOString(),
-    delivery_area: 'Tarabai Park',
-    address: 'Flat 302, Royal Residency, Tarabai Park, Kolhapur',
-    pincode: '416003',
-    status: 'payment_submitted',
-    base_price_inr: 1200, // 6 * 200
-    peak_surcharge_inr: 0,
-    addons_price_inr: 0,
-    delivery_fee_inr: 0,
-    total_inr: 1200,
-    deposit_inr: 1000,
-    terms_version_id: 'v1',
-    terms_accepted_at: new Date(Date.now() - 15 * 60000).toISOString(),
-    created_at: new Date(Date.now() - 15 * 60000).toISOString(),
-    games: [INITIAL_GAMES[1], INITIAL_GAMES[4], INITIAL_GAMES[5]],
-    addons: [],
-  },
-];
-
-const SAMPLE_PAYMENTS: Payment[] = [
-  {
-    id: 'pay-demo-1',
-    booking_id: 'b-demo-1',
-    booking_code: 'OO7-8M2Q4',
-    customer_name: 'Sourabh Patil',
-    customer_phone: '+919822114455',
-    kind: 'rental',
-    amount_inr: 1700, // rental (700) + deposit (1000)
-    method: 'upi_manual',
-    utr: '426789123456',
-    proof_path: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?w=500&auto=format&fit=crop&q=80',
-    status: 'verified',
-    verified_by: 'Admin',
-    verified_at: new Date(Date.now() - 3.5 * 3600000).toISOString(),
-    created_at: new Date(Date.now() - 4 * 3600000).toISOString(),
-  },
-  {
-    id: 'pay-demo-2',
-    booking_id: 'b-demo-2',
-    booking_code: 'OO7-3W9X1',
-    customer_name: 'Rohit Kadam',
-    customer_phone: '+919823007788',
-    kind: 'rental',
-    amount_inr: 2200, // rental (1200) + deposit (1000)
-    method: 'upi_manual',
-    utr: '426912345678',
-    proof_path: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?w=500&auto=format&fit=crop&q=80',
-    status: 'submitted',
-    created_at: new Date(Date.now() - 15 * 60000).toISOString(),
-  },
-];
+const SAMPLE_BOOKINGS: Booking[] = [];
+const SAMPLE_PAYMENTS: Payment[] = [];
 
 export class AppStore {
   private static isClient(): boolean {
@@ -210,16 +96,19 @@ export class AppStore {
 
   // Bookings
   static getBookings(): Booking[] {
-    if (!this.isClient()) return SAMPLE_BOOKINGS;
+    if (!this.isClient()) return [];
     try {
       const data = localStorage.getItem(STORAGE_KEYS.BOOKINGS);
-      if (!data) {
-        localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(SAMPLE_BOOKINGS));
-        return SAMPLE_BOOKINGS;
+      let list: Booking[] = data ? JSON.parse(data) : [];
+      // Clean any legacy demo bookings
+      const filtered = list.filter((b) => b && !b.id.startsWith('b-demo-'));
+      if (filtered.length !== list.length) {
+        localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(filtered));
+        list = filtered;
       }
-      return JSON.parse(data);
+      return list;
     } catch {
-      return SAMPLE_BOOKINGS;
+      return [];
     }
   }
 
@@ -312,16 +201,19 @@ export class AppStore {
 
   // Payments
   static getPayments(): Payment[] {
-    if (!this.isClient()) return SAMPLE_PAYMENTS;
+    if (!this.isClient()) return [];
     try {
       const data = localStorage.getItem(STORAGE_KEYS.PAYMENTS);
-      if (!data) {
-        localStorage.setItem(STORAGE_KEYS.PAYMENTS, JSON.stringify(SAMPLE_PAYMENTS));
-        return SAMPLE_PAYMENTS;
+      let list: Payment[] = data ? JSON.parse(data) : [];
+      // Clean any legacy demo payments
+      const filtered = list.filter((p) => p && !p.id.startsWith('pay-demo-'));
+      if (filtered.length !== list.length) {
+        localStorage.setItem(STORAGE_KEYS.PAYMENTS, JSON.stringify(filtered));
+        list = filtered;
       }
-      return JSON.parse(data);
+      return list;
     } catch {
-      return SAMPLE_PAYMENTS;
+      return [];
     }
   }
 
@@ -456,14 +348,23 @@ export class AppStore {
     return count;
   }
 
-  // Customer Authentication & Mobile Connector
+  // Customer Authentication & Email Connector
   static getUsers(): CustomerUser[] {
-    if (!this.isClient()) return INITIAL_USERS;
+    if (!this.isClient()) return [];
     try {
       const data = localStorage.getItem(STORAGE_KEYS.USERS);
-      return data ? JSON.parse(data) : INITIAL_USERS;
+      let list: CustomerUser[] = data ? JSON.parse(data) : [];
+      // Clean legacy demo users
+      const filtered = list.filter(
+        (u) => u && u.id !== 'cust-1' && u.id !== 'cust-2' && !u.id.startsWith('cust-demo-')
+      );
+      if (filtered.length !== list.length) {
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(filtered));
+        list = filtered;
+      }
+      return list;
     } catch {
-      return INITIAL_USERS;
+      return [];
     }
   }
 
@@ -476,7 +377,13 @@ export class AppStore {
     if (!this.isClient()) return null;
     try {
       const data = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-      return data ? JSON.parse(data) : null;
+      if (!data) return null;
+      const user: CustomerUser = JSON.parse(data);
+      if (user.id === 'cust-1' || user.id === 'cust-2' || user.id.startsWith('cust-demo-')) {
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        return null;
+      }
+      return user;
     } catch {
       return null;
     }
@@ -492,26 +399,35 @@ export class AppStore {
     window.dispatchEvent(new CustomEvent('auth_change', { detail: user }));
   }
 
+  static findUserByEmail(email: string): CustomerUser | undefined {
+    const clean = normalizeEmail(email);
+    if (!clean) return undefined;
+    const users = this.getUsers();
+    return users.find((u) => normalizeEmail(u.email) === clean);
+  }
+
   static findUserByPhone(phone: string): CustomerUser | undefined {
     const clean = normalizePhone(phone);
+    if (!clean) return undefined;
     const users = this.getUsers();
-    return users.find((u) => normalizePhone(u.phone) === clean);
+    return users.find((u) => u.phone && normalizePhone(u.phone) === clean);
   }
 
   static registerUser(userData: {
     name: string;
-    phone: string;
-    email?: string;
+    email: string;
+    phone?: string;
     preferred_area?: string;
     address?: string;
   }): CustomerUser {
-    const cleanPhone = normalizePhone(userData.phone);
+    const cleanEmail = normalizeEmail(userData.email);
+    const cleanPhone = userData.phone ? normalizePhone(userData.phone) : undefined;
     const users = this.getUsers();
-    const existing = users.find((u) => normalizePhone(u.phone) === cleanPhone);
+    const existing = users.find((u) => normalizeEmail(u.email) === cleanEmail);
     if (existing) {
       // Update existing
       existing.name = userData.name.trim();
-      if (userData.email) existing.email = userData.email.trim();
+      if (cleanPhone) existing.phone = cleanPhone;
       if (userData.preferred_area) existing.preferred_area = userData.preferred_area;
       if (userData.address) existing.address = userData.address.trim();
       this.saveUsers(users);
@@ -522,8 +438,8 @@ export class AppStore {
     const newUser: CustomerUser = {
       id: `cust-${Date.now()}`,
       name: userData.name.trim(),
+      email: cleanEmail,
       phone: cleanPhone,
-      email: userData.email?.trim(),
       preferred_area: userData.preferred_area || 'Rajarampuri',
       address: userData.address?.trim() || '',
       created_at: new Date().toISOString(),
@@ -535,6 +451,15 @@ export class AppStore {
     return newUser;
   }
 
+  static loginWithEmail(email: string): CustomerUser | null {
+    const user = this.findUserByEmail(email);
+    if (user) {
+      this.setCurrentUser(user);
+      return user;
+    }
+    return null;
+  }
+
   static loginWithPhone(phone: string): CustomerUser | null {
     const user = this.findUserByPhone(phone);
     if (user) {
@@ -542,6 +467,17 @@ export class AppStore {
       return user;
     }
     return null;
+  }
+
+  static clearAllClientData(): void {
+    if (!this.isClient()) return;
+    localStorage.removeItem(STORAGE_KEYS.BOOKINGS);
+    localStorage.removeItem(STORAGE_KEYS.PAYMENTS);
+    localStorage.removeItem(STORAGE_KEYS.USERS);
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+    window.dispatchEvent(new CustomEvent('auth_change', { detail: null }));
+    window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: null }));
+    window.dispatchEvent(new CustomEvent('client_data_cleared', { detail: true }));
   }
 
   static logout(): void {
@@ -671,7 +607,12 @@ export class AppStore {
   static updateUserRecord(user: CustomerUser): void {
     if (!this.isClient()) return;
     const users = this.getUsers();
-    const idx = users.findIndex((u) => normalizePhone(u.phone) === normalizePhone(user.phone));
+    const idx = users.findIndex(
+      (u) =>
+        u.id === user.id ||
+        (user.email && normalizeEmail(u.email) === normalizeEmail(user.email)) ||
+        (user.phone && u.phone && normalizePhone(u.phone) === normalizePhone(user.phone))
+    );
     if (idx !== -1) {
       users[idx] = user;
     } else {

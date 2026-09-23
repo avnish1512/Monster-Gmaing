@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   RotateCcw,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { AppStore } from '../../lib/store';
 import { Booking, Payment } from '../../lib/types';
@@ -259,13 +260,29 @@ export default function AdminOverviewPage() {
       {/* Action Buttons Strip */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h3 className="text-base font-bold text-white">Today&apos;s Rental Action Queue</h3>
-        <button
-          onClick={handleRunHoldCleaner}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-300 transition-colors"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-[#22E5FF]" />
-          Release Expired Holds (&gt;30m)
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleRunHoldCleaner}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-300 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[#22E5FF]" />
+            Release Expired Holds (&gt;30m)
+          </button>
+          <button
+            onClick={() => {
+              if (window.confirm('Are you sure you want to clear all client data (bookings, payments, and registered customer accounts)? Consoles, games, addons, and settings will remain preserved.')) {
+                AppStore.clearAllClientData();
+                setBookings([]);
+                setPayments([]);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-950/20 hover:bg-red-950/40 border border-red-500/30 text-xs text-red-300 transition-colors"
+            title="Purge all customer bookings, payments, and registered users"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-red-400" />
+            Clear Client Data
+          </button>
+        </div>
       </div>
 
       {/* Bookings Table Preview */}
