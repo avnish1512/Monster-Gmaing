@@ -390,6 +390,25 @@ export default function AdminBookingsPage() {
             </div>
 
             <div className="space-y-3 text-xs mb-6">
+              {/* Token & Balance Pill */}
+              <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
+                <div>
+                  <span className="text-gray-400 block text-[10px]">Booking Token Paid:</span>
+                  <span className="text-[#2EE59D] font-extrabold text-sm">
+                    ₹{inspectBooking.advance_inr || 100}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-gray-400 block text-[10px]">Collect on Delivery:</span>
+                  <span className="text-[#22E5FF] font-extrabold text-sm">
+                    ₹{inspectBooking.balance_due_inr !== undefined
+                      ? inspectBooking.balance_due_inr
+                      : Math.max(0, inspectBooking.total_inr + (inspectBooking.deposit_inr || 1000) - 100)}{' '}
+                    (Cash/UPI)
+                  </span>
+                </div>
+              </div>
+
               <div className="p-3 rounded-xl bg-white/5 border border-white/5">
                 <span className="text-gray-400 block mb-1">Address:</span>
                 <span className="text-white font-medium">{inspectBooking.address}, {inspectBooking.delivery_area}</span>

@@ -439,13 +439,13 @@ export default function HomePage() {
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#2EE59D]/15 text-[#2EE59D] border border-[#2EE59D]/30 mb-3">
                 <MapPin className="w-3.5 h-3.5" />
-                100% Free Delivery in Kolhapur
+                Doorstep Delivery in Kolhapur
               </span>
               <h3 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">
                 We Deliver Directly To You — Just Share Your GPS Pin
               </h3>
               <p className="text-sm text-gray-300 mb-6 leading-relaxed">
-                Whether you are hosting friends at Rajarampuri, relaxing in Tarabai Park, or studying near Shivaji University campus, OO7 Gaming delivers for FREE. During booking, simply tap <strong>&quot;Share Current Location&quot;</strong> and our technician will find your exact doorstep.
+                Whether you are hosting friends at Rajarampuri, relaxing in Tarabai Park, or studying near Shivaji University campus, OO7 Gaming delivers to your location. During booking, simply tap <strong>&quot;Share Current Location&quot;</strong> and our technician will find your exact doorstep.
               </p>
 
               <div className="flex flex-wrap gap-2 mb-6">
@@ -454,7 +454,7 @@ export default function HomePage() {
                     key={area.name}
                     className="px-3 py-1 rounded-lg text-xs font-medium bg-white/5 border border-white/10 text-gray-200"
                   >
-                    {lang === 'mr' ? area.nameMr : area.name} (Free)
+                    {area.name}
                   </span>
                 ))}
               </div>

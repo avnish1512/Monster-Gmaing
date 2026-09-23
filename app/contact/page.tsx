@@ -121,7 +121,6 @@ export default function ContactPage() {
             >
               <div>
                 <p className="text-xs font-bold text-white">{area.name}</p>
-                <p className="text-[11px] text-gray-400">{area.nameMr}</p>
               </div>
               <div className="flex items-center justify-between text-[10px] mt-2 pt-2 border-t border-white/5">
                 <span className="text-gray-400">{area.pincode}</span>

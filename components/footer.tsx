@@ -1,11 +1,37 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Gamepad2, MessageCircle, MapPin, Clock, ShieldCheck, Heart } from 'lucide-react';
 import { DEFAULT_SETTINGS, KOLHAPUR_AREAS } from '../lib/kolhapur-data';
 
 export default function Footer() {
+  const router = useRouter();
+  const [tapCount, setTapCount] = useState(0);
+
+  const handleSecretTap = () => {
+    setTapCount((prev) => {
+      const next = prev + 1;
+      if (next >= 5) {
+        router.push('/admin');
+        return 0;
+      }
+      return next;
+    });
+    setTimeout(() => setTapCount(0), 3000);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+        e.preventDefault();
+        router.push('/admin');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [router]);
   return (
     <footer className="relative bg-[#05070B] border-t border-white/10 pt-16 pb-12 overflow-hidden">
       {/* Subtle background glow */}
@@ -127,7 +153,10 @@ export default function Footer() {
           <p className="text-center md:text-left leading-relaxed max-w-2xl">
             <strong className="text-gray-400">Important Disclaimer:</strong> Independent rental service, not affiliated with Sony Interactive Entertainment Inc., PlayStation, or any of its subsidiaries. All game titles, trademarks, logos, and brand marks are property of their respective owners.
           </p>
-          <p className="text-center md:text-right shrink-0">
+          <p
+            onClick={handleSecretTap}
+            className="text-center md:text-right shrink-0 select-none cursor-default"
+          >
             © {new Date().getFullYear()} OO7 Gaming Kolhapur. Built for gamers.
           </p>
         </div>

@@ -18,6 +18,8 @@ export interface PriceCalculationResult {
   deliveryFee: number;
   rentalTotal: number;
   depositAmount: number;
+  grandTotal: number;
+  tokenAdvance: number;
   dueNow: number;
   dueAtHandover: number;
   itemizedBreakdown: {
@@ -76,10 +78,13 @@ export function calculatePrice(input: PriceCalculationInput): PriceCalculationRe
 
   // Rental total
   const rentalTotal = basePrice + peakSurcharge + addonsTotal + deliveryFee;
+  const grandTotal = rentalTotal + depositAmount;
 
-  // Due now vs due at handover
-  const dueNow = depositMode === 'with_booking' ? rentalTotal + depositAmount : rentalTotal;
-  const dueAtHandover = depositMode === 'at_handover' ? depositAmount : 0;
+  // ₹100 Booking Token Advance: Customer pays ₹100 now to reserve the slot,
+  // and the remaining balance is paid at doorstep delivery!
+  const tokenAdvance = 100;
+  const dueNow = tokenAdvance;
+  const dueAtHandover = Math.max(0, grandTotal - tokenAdvance);
 
   const itemizedBreakdown: { label: string; amount: number; description?: string }[] = [
     {
@@ -99,18 +104,15 @@ export function calculatePrice(input: PriceCalculationInput): PriceCalculationRe
   itemizedBreakdown.push(...addonsBreakdown);
 
   itemizedBreakdown.push({
-    label: `Doorstep Delivery & Pickup (${deliveryAreaName || 'Kolhapur'})`,
+    label: `Doorstep Delivery & Setup (${deliveryAreaName || 'Kolhapur'})`,
     amount: 0,
-    description: '100% FREE doorstep delivery across Kolhapur',
+    description: 'FREE doorstep delivery across Kolhapur',
   });
 
   itemizedBreakdown.push({
     label: 'Refundable Security Deposit',
     amount: depositAmount,
-    description:
-      depositMode === 'with_booking'
-        ? '100% refundable upon return inspection'
-        : 'Payable at doorstep delivery',
+    description: '100% refundable upon console return inspection',
   });
 
   return {
@@ -120,6 +122,8 @@ export function calculatePrice(input: PriceCalculationInput): PriceCalculationRe
     deliveryFee,
     rentalTotal,
     depositAmount,
+    grandTotal,
+    tokenAdvance,
     dueNow,
     dueAtHandover,
     itemizedBreakdown,

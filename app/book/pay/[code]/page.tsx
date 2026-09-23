@@ -82,12 +82,17 @@ export default function PayPage({ params }: PayPageProps) {
   const upiId = settings.upi_id || DEFAULT_SETTINGS.upi_id;
   const payeeName = settings.upi_payee_name || DEFAULT_SETTINGS.upi_payee_name;
 
-  const totalAmount = booking
+  const advanceAmount = booking?.advance_inr || 100;
+  const grandTotal = booking
     ? booking.total_inr + (booking.deposit_inr !== undefined ? booking.deposit_inr : 1000)
     : 1600;
+  const balanceOnDelivery =
+    booking?.balance_due_inr !== undefined
+      ? booking.balance_due_inr
+      : Math.max(0, grandTotal - advanceAmount);
 
-  // Standard UPI URI
-  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${totalAmount}&tn=${encodeURIComponent(code)}&cu=INR`;
+  // Standard UPI URI for ₹100 token advance
+  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${advanceAmount}&tn=${encodeURIComponent(code)}&cu=INR`;
 
   // Dynamic QR code API generator
   const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(upiUri)}&bgcolor=FFFFFF&color=07090F&margin=10`;
@@ -142,7 +147,7 @@ export default function PayPage({ params }: PayPageProps) {
         return;
       }
 
-      // Record payment
+      // Record ₹100 advance payment
       const newPayment: Payment = {
         id: `pay-${Date.now()}`,
         booking_id: booking?.id || `b-${Date.now()}`,
@@ -150,7 +155,7 @@ export default function PayPage({ params }: PayPageProps) {
         customer_name: booking?.customer_name || 'Customer',
         customer_phone: booking?.customer_phone || '',
         kind: 'rental',
-        amount_inr: totalAmount,
+        amount_inr: advanceAmount,
         method: 'upi_manual',
         utr: utr.trim(),
         proof_path: proofPreview,
@@ -232,16 +237,16 @@ export default function PayPage({ params }: PayPageProps) {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         {/* Left Column: QR Code & Intent */}
         <div className="md:col-span-6 glass-panel p-6 flex flex-col items-center text-center">
-          <h3 className="text-base font-bold text-white mb-1">Scan & Pay via UPI</h3>
+          <h3 className="text-base font-bold text-white mb-1">Scan & Pay ₹100 Booking Advance</h3>
           <p className="text-xs text-gray-400 mb-4">
-            Supports Google Pay, PhonePe, Paytm, CRED & any UPI app.
+            Pay only <strong className="text-[#2EE59D]">₹100 advance</strong> via UPI to hold and confirm your slot. The remaining <strong className="text-white">₹{balanceOnDelivery}</strong> is collected at doorstep delivery.
           </p>
 
           {/* QR Code Container */}
           <div className="p-3 bg-white rounded-2xl shadow-xl shadow-black/50 mb-5 relative group">
             <img
               src={qrApiUrl}
-              alt="UPI QR Code"
+              alt="UPI QR Code for ₹100"
               className="w-52 h-52 object-contain"
             />
           </div>
@@ -249,26 +254,31 @@ export default function PayPage({ params }: PayPageProps) {
           {/* Mobile Tap to Pay Button */}
           <a
             href={upiUri}
-            className="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#2F6BFF] to-[#22E5FF] shadow-lg shadow-[#2F6BFF]/30 flex items-center justify-center gap-2 mb-4 hover:scale-[1.02] transition-transform"
+            className="w-full py-2.5 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] shadow-lg shadow-[#2EE59D]/30 flex items-center justify-center gap-2 mb-4 hover:scale-[1.02] transition-transform"
           >
             <ExternalLink className="w-4 h-4" />
-            Tap to Pay on Mobile UPI App
+            Tap to Pay ₹100 on Mobile UPI App
           </a>
 
           {/* Details Pill */}
           <div className="w-full space-y-2 text-xs">
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
-              <span className="text-gray-400">Exact Amount:</span>
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#2EE59D]/10 border border-[#2EE59D]/30">
+              <span className="text-[#2EE59D] font-bold">Advance Token to Pay Now:</span>
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-white text-sm">₹{totalAmount}</span>
+                <span className="font-extrabold text-[#2EE59D] text-base">₹{advanceAmount}</span>
                 <button
-                  onClick={() => copyToClipboard(totalAmount.toString(), 'amount')}
+                  onClick={() => copyToClipboard(advanceAmount.toString(), 'amount')}
                   className="p-1 rounded text-gray-400 hover:text-white"
                   title="Copy Amount"
                 >
                   {copiedAmount ? <Check className="w-3.5 h-3.5 text-[#2EE59D]" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
+              <span className="text-gray-400">Balance Due on Delivery:</span>
+              <span className="font-extrabold text-white text-xs">₹{balanceOnDelivery} (Cash/UPI)</span>
             </div>
 
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
@@ -365,9 +375,9 @@ export default function PayPage({ params }: PayPageProps) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 rounded-xl text-xs font-bold text-[#07090F] bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] shadow-lg shadow-[#2EE59D]/30 hover:scale-[1.02] transition-transform flex items-center justify-center gap-2"
+              className="w-full py-3.5 rounded-xl text-xs font-black text-[#07090F] bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] shadow-lg shadow-[#2EE59D]/30 hover:scale-[1.02] transition-transform flex items-center justify-center gap-2"
             >
-              {isSubmitting ? 'Submitting Proof...' : 'Submit Payment Proof'}
+              {isSubmitting ? 'Submitting Proof...' : 'Submit ₹100 Advance Proof & Confirm Slot'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

@@ -352,6 +352,8 @@ function BookingWizardContent() {
         delivery_fee_inr: 0, // Free delivery
         total_inr: priceDetails.rentalTotal,
         deposit_inr: priceDetails.depositAmount, // ₹1,000
+        advance_inr: priceDetails.tokenAdvance, // ₹100 advance token
+        balance_due_inr: priceDetails.dueAtHandover, // remaining balance due at doorstep delivery
         terms_version_id: 'v1',
         terms_accepted_at: new Date().toISOString(),
         created_at: new Date().toISOString(),
@@ -855,7 +857,7 @@ function BookingWizardContent() {
                 >
                   {KOLHAPUR_AREAS.map((area) => (
                     <option key={area.name} value={area.name} className="bg-[#07090F]">
-                      {area.name} ({area.nameMr}) — 100% Free Delivery
+                      {area.name}
                     </option>
                   ))}
                 </select>
@@ -1013,17 +1015,25 @@ function BookingWizardContent() {
                 ))}
               </div>
 
-              {/* Total Due Now */}
-              <div className="mt-4 pt-3 border-t border-white/10 flex justify-between items-baseline">
-                <div>
-                  <span className="text-sm font-extrabold text-white">Total Amount Due Now:</span>
-                  <span className="text-[11px] text-gray-400 block">
-                    (Rental ₹{priceDetails.rentalTotal} + Refundable Deposit ₹{priceDetails.depositAmount})
+              {/* ₹100 Booking Token Advance Box */}
+              <div className="mt-5 p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
+                <div className="flex justify-between items-center text-xs text-gray-400">
+                  <span>Total Rental & Deposit Value:</span>
+                  <span className="font-mono font-bold text-white">₹{priceDetails.grandTotal}</span>
+                </div>
+                <div className="flex justify-between items-center pt-2.5 border-t border-white/10">
+                  <div>
+                    <span className="text-sm font-black text-[#2EE59D] block">Booking Advance Due Now:</span>
+                    <span className="text-[10px] text-gray-400">Pay only ₹100 via UPI now to lock & hold your PS5 slot</span>
+                  </div>
+                  <span className="text-3xl font-black text-[#2EE59D]">
+                    ₹100
                   </span>
                 </div>
-                <span className="text-3xl font-black text-[#FFB020]">
-                  ₹{priceDetails.dueNow}
-                </span>
+                <div className="flex justify-between items-center text-xs pt-2.5 border-t border-white/5 text-[#22E5FF]">
+                  <span>Balance Due at Doorstep Delivery:</span>
+                  <span className="font-mono font-bold">₹{priceDetails.dueAtHandover} (Cash / UPI)</span>
+                </div>
               </div>
             </div>
 
@@ -1078,7 +1088,7 @@ function BookingWizardContent() {
             disabled={isSubmitting}
             className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] text-[#07090F] font-black text-sm shadow-xl hover:scale-[1.03] transition-transform"
           >
-            {isSubmitting ? 'Holding Reservation...' : `Hold Slot & Pay ₹${priceDetails.dueNow}`}
+            {isSubmitting ? 'Holding Reservation...' : 'Hold Slot & Pay ₹100 Advance'}
           </button>
         )}
       </div>
@@ -1086,9 +1096,9 @@ function BookingWizardContent() {
       {/* Sticky Mobile Price Summary Bar */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[#07090F]/95 backdrop-blur-xl border-t border-white/15 z-40 flex items-center justify-between">
         <div>
-          <span className="text-[10px] text-gray-400 block">Total Due:</span>
-          <span className="text-lg font-black text-[#FFB020]">
-            ₹{priceDetails.dueNow}
+          <span className="text-[10px] text-gray-400 block">Advance Due Now:</span>
+          <span className="text-lg font-black text-[#2EE59D]">
+            ₹100
           </span>
         </div>
         {currentStep < 6 ? (
@@ -1106,7 +1116,7 @@ function BookingWizardContent() {
             disabled={isSubmitting}
             className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] text-[#07090F] text-xs font-black shadow-md"
           >
-            {isSubmitting ? 'Holding...' : 'Pay via UPI'}
+            {isSubmitting ? 'Holding...' : 'Pay ₹100 via UPI'}
           </button>
         )}
       </div>

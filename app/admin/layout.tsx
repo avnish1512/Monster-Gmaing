@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -13,10 +13,93 @@ import {
   Shield,
   ArrowLeft,
   Users,
+  Lock,
+  Unlock,
+  KeyRound,
+  AlertCircle,
+  Delete,
+  LogOut,
 } from 'lucide-react';
+
+const MASTER_ADMIN_PIN = '0077';
+const ADMIN_AUTH_KEY = 'oo7_admin_authenticated';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+  const [pinInput, setPinInput] = useState<string>('');
+  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [attempts, setAttempts] = useState<number>(0);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = sessionStorage.getItem(ADMIN_AUTH_KEY);
+      if (stored === 'true') {
+        setIsAuthenticated(true);
+      }
+      setIsCheckingAuth(false);
+    }
+  }, []);
+
+  const handleKeyPress = (digit: string) => {
+    if (pinInput.length < 4) {
+      const newPin = pinInput + digit;
+      setPinInput(newPin);
+      setErrorMsg('');
+
+      if (newPin.length === 4) {
+        verifyPin(newPin);
+      }
+    }
+  };
+
+  const handleBackspace = () => {
+    setPinInput((prev) => prev.slice(0, -1));
+    setErrorMsg('');
+  };
+
+  const handleClear = () => {
+    setPinInput('');
+    setErrorMsg('');
+  };
+
+  const verifyPin = (entered: string) => {
+    if (entered === MASTER_ADMIN_PIN) {
+      sessionStorage.setItem(ADMIN_AUTH_KEY, 'true');
+      setIsAuthenticated(true);
+      setErrorMsg('');
+      setPinInput('');
+    } else {
+      setAttempts((a) => a + 1);
+      setErrorMsg('Invalid staff passcode. Access denied.');
+      setPinInput('');
+    }
+  };
+
+  // Physical keyboard support for PIN input
+  useEffect(() => {
+    if (isAuthenticated) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key >= '0' && e.key <= '9') {
+        handleKeyPress(e.key);
+      } else if (e.key === 'Backspace') {
+        handleBackspace();
+      } else if (e.key === 'Escape') {
+        handleClear();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAuthenticated, pinInput]);
+
+  const handleLockAdmin = () => {
+    sessionStorage.removeItem(ADMIN_AUTH_KEY);
+    setIsAuthenticated(false);
+    setPinInput('');
+  };
 
   const adminNav = [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard },
@@ -28,6 +111,104 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { href: '/admin/settings', label: 'Settings & UPI', icon: Settings },
   ];
 
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen bg-[#07090F] flex items-center justify-center text-gray-500 text-xs font-mono">
+        Authenticating terminal...
+      </div>
+    );
+  }
+
+  // HIDDEN PIN GATE SCREEN FOR NON-AUTHENTICATED USERS
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#07090F] text-[#EAF0FF] flex flex-col items-center justify-center p-4 relative overflow-hidden">
+        {/* Subtle background glow */}
+        <div className="absolute w-96 h-96 rounded-full bg-[#B24BFF]/10 blur-3xl pointer-events-none" />
+
+        <div className="glass-panel p-8 sm:p-10 border-white/15 max-w-sm w-full relative z-10 shadow-2xl text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#B24BFF]/20 text-[#B24BFF] border border-[#B24BFF]/30 flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-7 h-7" />
+          </div>
+
+          <h2 className="text-xl font-black text-white tracking-wide">
+            Staff Terminal Access
+          </h2>
+          <p className="text-xs text-gray-400 mt-1 mb-6">
+            Enter 4-digit Master Passcode to access OO7 Gaming admin controls.
+          </p>
+
+          {/* Masked PIN Dots */}
+          <div className="flex items-center justify-center gap-3.5 mb-6">
+            {[0, 1, 2, 3].map((idx) => {
+              const isFilled = pinInput.length > idx;
+              return (
+                <div
+                  key={idx}
+                  className={`w-4 h-4 rounded-full transition-all duration-200 ${
+                    isFilled
+                      ? 'bg-[#22E5FF] scale-125 shadow-[0_0_12px_#22E5FF]'
+                      : 'bg-white/15 border border-white/20'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          {errorMsg && (
+            <div className="mb-4 p-2.5 rounded-xl bg-red-950/40 border border-[#FF4D6A]/40 text-[#FF4D6A] text-xs font-semibold flex items-center justify-center gap-2 animate-shake">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Virtual Numeric Keypad */}
+          <div className="grid grid-cols-3 gap-2.5 max-w-[260px] mx-auto mb-6">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+              <button
+                key={digit}
+                type="button"
+                onClick={() => handleKeyPress(digit)}
+                className="h-12 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-white font-mono font-bold text-lg transition-all flex items-center justify-center"
+              >
+                {digit}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={handleClear}
+              className="h-12 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-gray-400 font-bold text-xs transition-all flex items-center justify-center"
+            >
+              CLEAR
+            </button>
+            <button
+              type="button"
+              onClick={() => handleKeyPress('0')}
+              className="h-12 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-white font-mono font-bold text-lg transition-all flex items-center justify-center"
+            >
+              0
+            </button>
+            <button
+              type="button"
+              onClick={handleBackspace}
+              className="h-12 rounded-xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 text-gray-400 hover:text-white transition-all flex items-center justify-center"
+            >
+              <Delete className="w-5 h-5" />
+            </button>
+          </div>
+
+          <Link
+            href="/"
+            className="text-xs text-gray-400 hover:text-white transition-colors inline-flex items-center gap-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Return to Website
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // AUTHENTICATED ADMIN LAYOUT
   return (
     <div className="min-h-screen bg-[#07090F] text-[#EAF0FF]">
       {/* Top Admin Sub-bar */}
@@ -35,19 +216,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#B24BFF]/20 border border-[#B24BFF]/40 text-[#B24BFF] text-xs font-bold">
             <Shield className="w-3.5 h-3.5" />
-            ADMIN CONSOLE
+            STAFF ADMIN
           </div>
           <span className="text-xs text-gray-400 hidden sm:inline">
             OO7 Gaming Kolhapur Fleet & Console Management
           </span>
         </div>
 
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> View Public Site
-        </Link>
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={handleLockAdmin}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold text-gray-400 hover:text-red-400 hover:bg-red-950/20 border border-white/10 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Lock Terminal
+          </button>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Public Site
+          </Link>
+        </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -60,20 +250,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   isActive
-                    ? 'bg-[#2F6BFF] text-white shadow-md shadow-[#2F6BFF]/30'
+                    ? 'bg-[#B24BFF] text-white shadow-lg shadow-[#B24BFF]/30'
                     : 'text-gray-400 hover:text-white hover:bg-white/5'
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
+                {item.label}
               </Link>
             );
           })}
         </div>
 
-        {/* Content */}
         {children}
       </div>
     </div>

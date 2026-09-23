@@ -396,7 +396,7 @@ function LoginContent() {
                 >
                   {KOLHAPUR_AREAS.map((a) => (
                     <option key={a.name} value={a.name} className="bg-[#07090F]">
-                      {a.name} (Free Delivery)
+                      {a.name}
                     </option>
                   ))}
                 </select>

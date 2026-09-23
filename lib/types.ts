@@ -131,6 +131,8 @@ export interface Booking {
   session_ends_at?: string;    // ISO string calculated: started_at + plan_hours + extension_hours
   extension_hours?: number;    // Additional hours added
   timer_status?: 'not_started' | 'active' | 'warning_15m' | 'ended';
+  advance_inr?: number;        // ₹100 token advance paid upfront
+  balance_due_inr?: number;    // Balance collected upon doorstep delivery
 }
 
 export type PaymentKind = 'rental' | 'deposit' | 'refund' | 'late_fee' | 'damage';
