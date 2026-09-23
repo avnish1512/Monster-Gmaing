@@ -5,12 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Gamepad2,
-  Sparkles,
-  Zap,
-  ShieldCheck,
-  Clock,
-  MapPin,
-  ArrowRight,
   ChevronRight,
   CheckCircle2,
   Users,
@@ -19,6 +13,8 @@ import {
   Plus,
   Minus,
   Crown,
+  Zap,
+  MapPin,
 } from 'lucide-react';
 import { AppStore } from '../lib/store';
 import {
@@ -27,6 +23,7 @@ import {
   KOLHAPUR_AREAS,
   TRANSLATIONS,
 } from '../lib/kolhapur-data';
+import HeroAnimation from '../components/hero-animation';
 
 export default function HomePage() {
   const router = useRouter();
@@ -110,95 +107,8 @@ export default function HomePage() {
 
   return (
     <div className="relative overflow-hidden">
-      {/* HERO SECTION */}
-      <section className="relative pt-10 pb-20 md:pt-16 md:pb-28">
-        {/* Glow ambient lights */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-[#FFB020]/10 rounded-full blur-[130px] pointer-events-none" />
-        <div className="absolute top-1/3 right-10 w-[300px] h-[300px] bg-[#22E5FF]/15 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute top-1/2 left-5 w-[250px] h-[250px] bg-[#2F6BFF]/15 rounded-full blur-[90px] pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="text-center max-w-3xl mx-auto">
-            {/* Top Pill Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-[#FFB020]/30 backdrop-blur-md mb-6 shadow-inner animate-pulse-dot">
-              <Zap className="w-4 h-4 text-[#FFB020]" />
-              <span className="text-xs font-bold text-gray-200 tracking-wide">
-                {t.hero_badge}
-              </span>
-            </div>
-
-            {/* Main Headline */}
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white mb-6 leading-tight">
-              {t.hero_title_1} <br />
-              <span className="bg-gradient-to-r from-[#FFB020] via-[#22E5FF] to-[#2F6BFF] bg-clip-text text-transparent glow-text-blue">
-                {t.hero_title_highlight}
-              </span>
-            </h1>
-
-            {/* Subheading */}
-            <p className="text-base sm:text-lg text-gray-300 mb-8 leading-relaxed max-w-2xl mx-auto">
-              {t.hero_desc}
-            </p>
-
-            {/* Action CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-              <Link
-                href="/book"
-                className="w-full sm:w-auto inline-flex items-center justify-center px-8 py-4 rounded-xl text-base font-extrabold text-[#07090F] bg-gradient-to-r from-[#FFB020] to-[#22E5FF] shadow-xl shadow-[#FFB020]/20 hover:scale-[1.03] active:scale-[0.98] transition-all"
-              >
-                <Sparkles className="w-5 h-5 mr-2" />
-                {t.btn_start_booking}
-              </Link>
-              <Link
-                href="/plans"
-                className="w-full sm:w-auto inline-flex items-center justify-center px-8 py-4 rounded-xl text-base font-semibold text-gray-200 bg-white/5 border border-white/15 hover:bg-white/10 hover:border-white/30 backdrop-blur-md transition-all"
-              >
-                {t.btn_view_plans}
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Link>
-            </div>
-
-            {/* Live Trust Metrics Strip */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-6 border-t border-white/10 text-left">
-              <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 backdrop-blur-sm">
-                <div className="flex items-center gap-2 text-[#FFB020] mb-1">
-                  <Clock className="w-4 h-4" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Rate</span>
-                </div>
-                <p className="text-base font-black text-white">₹200 / Hour</p>
-                <p className="text-[11px] text-gray-400">Min 3 hours (₹600)</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 backdrop-blur-sm">
-                <div className="flex items-center gap-2 text-[#2EE59D] mb-1">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Deposit</span>
-                </div>
-                <p className="text-base font-black text-white">₹1,000 Only</p>
-                <p className="text-[11px] text-gray-400">100% Refundable</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 backdrop-blur-sm">
-                <div className="flex items-center gap-2 text-[#22E5FF] mb-1">
-                  <MapPin className="w-4 h-4" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Doorstep</span>
-                </div>
-                <p className="text-base font-black text-white">100% Free</p>
-                <p className="text-[11px] text-gray-400">Anywhere in Kolhapur</p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 backdrop-blur-sm">
-                <div className="flex items-center gap-2 text-[#B24BFF] mb-1">
-                  <Crown className="w-4 h-4" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Catalogue</span>
-                </div>
-                <p className="text-base font-black text-white">PS Plus Extra</p>
-                <p className="text-[11px] text-gray-400">Ghost, Horizon, Spider-Man</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* HERO SECTION — Animated Controller + Game Cards */}
+      <HeroAnimation />
 
       {/* LIVE HOURLY ESTIMATOR / CALCULATOR */}
       <section className="py-12 bg-gradient-to-b from-[#0D111D]/80 to-transparent border-y border-white/5 relative">

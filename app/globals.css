@@ -163,3 +163,330 @@ h1, h2, h3, h4, h5, h6 {
 .animate-pulse-dot {
   animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   HERO ANIMATION SECTION
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── Background Ambient Glows ──────────────────────────────────────── */
+.hero-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-glow--cyan {
+  width: 600px;
+  height: 400px;
+  top: 35%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(34, 229, 255, 0.15) 0%, transparent 70%);
+  animation: glowPulse 4s ease-in-out infinite;
+}
+
+.hero-glow--blue {
+  width: 350px;
+  height: 350px;
+  top: 20%;
+  right: -5%;
+  background: radial-gradient(circle, rgba(47, 107, 255, 0.12) 0%, transparent 70%);
+  animation: glowPulse 5s ease-in-out 1s infinite;
+}
+
+.hero-glow--purple {
+  width: 300px;
+  height: 300px;
+  bottom: 5%;
+  left: 5%;
+  background: radial-gradient(circle, rgba(178, 75, 255, 0.10) 0%, transparent 70%);
+  animation: glowPulse 6s ease-in-out 2s infinite;
+}
+
+/* ── Ambient Floating Particles ────────────────────────────────────── */
+.hero-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hero-particle {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(34, 229, 255, 0.35);
+  box-shadow: 0 0 6px rgba(34, 229, 255, 0.4);
+  animation: particleFloat linear infinite;
+  opacity: 0;
+}
+
+.hero-particle:nth-child(3n) {
+  background: rgba(47, 107, 255, 0.35);
+  box-shadow: 0 0 6px rgba(47, 107, 255, 0.4);
+}
+
+.hero-particle:nth-child(5n) {
+  background: rgba(255, 176, 32, 0.35);
+  box-shadow: 0 0 6px rgba(255, 176, 32, 0.4);
+}
+
+/* ── Entrance Animations (Staggered) ──────────────────────────────── */
+.hero-entrance {
+  opacity: 0;
+  transform: translateY(24px);
+  animation: heroFadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hero-entrance--d0 { animation-delay: 0s; }
+.hero-entrance--d1 { animation-delay: 0.12s; }
+.hero-entrance--d2 { animation-delay: 0.24s; }
+.hero-entrance--d3 { animation-delay: 0.36s; }
+.hero-entrance--d4 { animation-delay: 0.50s; }
+.hero-entrance--d5 { animation-delay: 0.65s; }
+
+/* ── Controller Wrapper & Float ────────────────────────────────────── */
+.hero-controller-wrapper {
+  position: relative;
+  width: 340px;
+  height: 240px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+@media (min-width: 768px) {
+  .hero-controller-wrapper {
+    width: 480px;
+    height: 340px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-controller-wrapper {
+    width: 560px;
+    height: 380px;
+  }
+}
+
+.hero-controller-glow {
+  position: absolute;
+  width: 110%;
+  height: 110%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(34, 229, 255, 0.18) 0%,
+    rgba(47, 107, 255, 0.08) 40%,
+    transparent 70%
+  );
+  animation: glowPulse 3s ease-in-out infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hero-controller-img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 20px 60px rgba(34, 229, 255, 0.25))
+          drop-shadow(0 8px 24px rgba(0, 0, 0, 0.6));
+  animation: controllerFloat 4s ease-in-out infinite;
+  transform: perspective(800px) rotateX(5deg);
+  transition: transform 0.4s ease;
+}
+
+.hero-controller-img:hover {
+  transform: perspective(800px) rotateX(0deg) scale(1.03);
+  filter: drop-shadow(0 24px 70px rgba(34, 229, 255, 0.35))
+          drop-shadow(0 8px 24px rgba(0, 0, 0, 0.7));
+}
+
+/* ── Game Card Stacks ──────────────────────────────────────────────── */
+.hero-game-stack {
+  position: relative;
+  z-index: 4;
+  flex-shrink: 0;
+}
+
+.hero-game-stack--left {
+  margin-right: -30px;
+}
+
+.hero-game-stack--right {
+  margin-left: -30px;
+}
+
+@media (min-width: 1024px) {
+  .hero-game-stack--left {
+    margin-right: -50px;
+  }
+  .hero-game-stack--right {
+    margin-left: -50px;
+  }
+}
+
+/* ── Individual Game Card ──────────────────────────────────────────── */
+.hero-game-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(13, 17, 29, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  min-width: 200px;
+  cursor: default;
+  transition: all 0.25s ease;
+  opacity: 0;
+}
+
+.hero-game-card:hover {
+  border-color: rgba(34, 229, 255, 0.40);
+  box-shadow: 0 0 20px rgba(34, 229, 255, 0.12);
+  transform: translateY(-2px);
+}
+
+.hero-game-card__cover {
+  width: 52px;
+  height: 68px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.hero-game-card__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-game-card__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hero-game-card__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 130px;
+}
+
+.hero-game-card__genre {
+  font-size: 10px;
+  color: #8B93A7;
+  font-weight: 500;
+}
+
+/* ── Slide Animations for Game Cards ──────────────────────────────── */
+.hero-slide-left {
+  animation: slideInLeft 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hero-slide-right {
+  animation: slideInRight 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hero-slide-up {
+  animation: heroFadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ── Hide scrollbar on mobile game strip ──────────────────────────── */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   KEYFRAMES
+   ════════════════════════════════════════════════════════════════════════ */
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes controllerFloat {
+  0%, 100% {
+    transform: perspective(800px) rotateX(5deg) translateY(0);
+  }
+  50% {
+    transform: perspective(800px) rotateX(5deg) translateY(-14px);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-60px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(60px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes glowPulse {
+  0%, 100% {
+    opacity: 0.6;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+@keyframes particleFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+  20% {
+    opacity: 0.7;
+    transform: translateY(-20px) scale(1);
+  }
+  80% {
+    opacity: 0.5;
+    transform: translateY(-80px) scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-120px) scale(0.3);
+  }
+}
