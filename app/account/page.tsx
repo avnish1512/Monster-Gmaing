@@ -17,6 +17,7 @@ import {
 import { AppStore, normalizePhone } from '../../lib/store';
 import { Booking, CustomerUser } from '../../lib/types';
 import { GamerAvatar } from '../../components/profile-menu';
+import { SessionCountdown } from '../../components/timer/session-countdown';
 
 export default function AccountPage() {
   const [currentUser, setCurrentUser] = useState<CustomerUser | null>(null);
@@ -43,10 +44,13 @@ export default function AccountPage() {
     setIsLoading(false);
 
     const handleAuthChange = () => loadData();
+    const handleTimerChange = () => loadData();
     window.addEventListener('auth_change' as any, handleAuthChange);
+    window.addEventListener('session_timer_updated' as any, handleTimerChange);
 
     return () => {
       window.removeEventListener('auth_change' as any, handleAuthChange);
+      window.removeEventListener('session_timer_updated' as any, handleTimerChange);
     };
   }, []);
 
@@ -168,6 +172,19 @@ export default function AccountPage() {
           </Link>
         </div>
       </div>
+
+      {/* Active Session Live Countdown HUD Banner */}
+      {(() => {
+        const activeSessionBooking = bookings.find(
+          (b) => b.status === 'delivered' || (b.session_started_at && b.timer_status !== 'ended')
+        );
+        if (!activeSessionBooking) return null;
+        return (
+          <div className="mb-8">
+            <SessionCountdown booking={activeSessionBooking} compact={true} />
+          </div>
+        );
+      })()}
 
       {/* Bookings Section Header */}
       <div className="flex items-center justify-between mb-4">

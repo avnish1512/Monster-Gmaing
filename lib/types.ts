@@ -127,6 +127,10 @@ export interface Booking {
   games: Game[];
   addons: BookingAddonItem[];
   id_document_path?: string;
+  session_started_at?: string; // ISO string when admin/delivery hands over console and starts session
+  session_ends_at?: string;    // ISO string calculated: started_at + plan_hours + extension_hours
+  extension_hours?: number;    // Additional hours added
+  timer_status?: 'not_started' | 'active' | 'warning_15m' | 'ended';
 }
 
 export type PaymentKind = 'rental' | 'deposit' | 'refund' | 'late_fee' | 'damage';

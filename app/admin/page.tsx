@@ -160,6 +160,102 @@ export default function AdminOverviewPage() {
         </div>
       )}
 
+      {/* Active Console Sessions Widget */}
+      {activeRentals.length > 0 && (
+        <div className="glass-panel p-6 border-[#22E5FF]/30 bg-gradient-to-r from-[#22E5FF]/10 via-transparent to-transparent">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-[#22E5FF]/20 flex items-center justify-center text-[#22E5FF]">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-white">
+                  Active Consoles with Customers ({activeRentals.length})
+                </h3>
+                <p className="text-[11px] text-gray-400">
+                  Track live rental countdowns and coordinate return pickups.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin/bookings"
+              className="text-xs font-bold text-[#22E5FF] hover:underline flex items-center gap-1"
+            >
+              Manage in Bookings <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {activeRentals.map((r) => {
+              const diffMs = r.session_ends_at ? new Date(r.session_ends_at).getTime() - Date.now() : 0;
+              const isExpired = diffMs <= 0;
+              const is15m = !isExpired && diffMs <= 15 * 60 * 1000;
+              const mins = Math.max(0, Math.floor(diffMs / 60000));
+              const hrs = Math.floor(mins / 60);
+              const remMins = mins % 60;
+
+              return (
+                <div
+                  key={r.id}
+                  className={`p-4 rounded-2xl border transition-all ${
+                    isExpired
+                      ? 'bg-red-950/20 border-red-500/30'
+                      : is15m
+                      ? 'bg-[#FFB020]/15 border-[#FFB020]/40 animate-pulse'
+                      : 'bg-white/5 border-white/10'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-mono text-xs font-bold text-white">
+                      {r.code}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        isExpired
+                          ? 'bg-red-500/20 text-[#FF4D6A]'
+                          : is15m
+                          ? 'bg-[#FFB020]/20 text-[#FFB020]'
+                          : 'bg-[#2EE59D]/20 text-[#2EE59D]'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isExpired ? 'bg-[#FF4D6A]' : is15m ? 'bg-[#FFB020]' : 'bg-[#2EE59D]'
+                        }`}
+                      />
+                      {isExpired ? 'Time Expired' : `${hrs > 0 ? `${hrs}h ` : ''}${remMins}m Left`}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-white font-bold">{r.customer_name}</p>
+                  <p className="text-[11px] text-gray-400">
+                    {r.delivery_area} • Console: {r.console_id}
+                  </p>
+                  <div className="mt-3 flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-white/5">
+                    <span>
+                      Ends At:{' '}
+                      {r.session_ends_at
+                        ? new Date(r.session_ends_at).toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                          })
+                        : 'Scheduled'}
+                    </span>
+                    <Link
+                      href="/admin/bookings"
+                      className="text-[#2EE59D] hover:underline font-bold"
+                    >
+                      Extend / Actions →
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Action Buttons Strip */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h3 className="text-base font-bold text-white">Today&apos;s Rental Action Queue</h3>

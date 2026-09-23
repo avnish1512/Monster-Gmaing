@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AppStore } from '../../../../lib/store';
 import { Booking } from '../../../../lib/types';
+import { SessionCountdown } from '../../../../components/timer/session-countdown';
 
 interface BookingDetailPageProps {
   params: Promise<{ id: string }>;
@@ -29,11 +30,22 @@ export default function BookingDetailPage({ params }: BookingDetailPageProps) {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelSuccessMsg, setCancelSuccessMsg] = useState('');
 
-  useEffect(() => {
+  const reloadBooking = () => {
     const found = AppStore.getBookingById(id);
     if (found) {
-      setBooking(found);
+      setBooking({ ...found });
     }
+  };
+
+  useEffect(() => {
+    reloadBooking();
+
+    const handleTimerUpdate = () => reloadBooking();
+    window.addEventListener('session_timer_updated' as any, handleTimerUpdate);
+
+    return () => {
+      window.removeEventListener('session_timer_updated' as any, handleTimerUpdate);
+    };
   }, [id]);
 
   if (!booking) {
@@ -106,6 +118,13 @@ export default function BookingDetailPage({ params }: BookingDetailPageProps) {
         <div className="mb-6 p-4 rounded-xl bg-emerald-950/40 border border-[#2EE59D]/40 text-[#2EE59D] text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{cancelSuccessMsg}</span>
+        </div>
+      )}
+
+      {/* Live Session Timer HUD */}
+      {(booking.status === 'delivered' || Boolean(booking.session_started_at)) && (
+        <div className="mb-8">
+          <SessionCountdown booking={booking} compact={false} />
         </div>
       )}
 

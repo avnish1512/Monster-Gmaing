@@ -93,6 +93,10 @@ const SAMPLE_BOOKINGS: Booking[] = [
     address: 'Plot 42, 4th Lane, Rajarampuri, Kolhapur',
     pincode: '416008',
     status: 'delivered',
+    session_started_at: new Date(Date.now() - 2 * 3600000).toISOString(),
+    session_ends_at: new Date(Date.now() + 1 * 3600000).toISOString(),
+    extension_hours: 0,
+    timer_status: 'active',
     base_price_inr: 600, // 3 * 200
     peak_surcharge_inr: 0,
     addons_price_inr: 100, // 1 extra controller
@@ -247,6 +251,62 @@ export class AppStore {
     booking.status = newStatus;
     if (notes) booking.notes = notes;
     this.saveBooking(booking);
+    return booking;
+  }
+
+  static startRentalSession(code: string, hours?: number): Booking | undefined {
+    const booking = this.getBookingByCode(code);
+    if (!booking) return undefined;
+    const durationHours = hours || booking.plan_hours || 3;
+    const startTime = new Date();
+    const endTime = new Date(startTime.getTime() + durationHours * 60 * 60 * 1000);
+
+    booking.session_started_at = startTime.toISOString();
+    booking.session_ends_at = endTime.toISOString();
+    booking.status = 'delivered';
+    booking.extension_hours = 0;
+    booking.timer_status = 'active';
+    booking.notes = (booking.notes ? booking.notes + ' | ' : '') + `Timer started: ${durationHours}h duration`;
+
+    this.saveBooking(booking);
+    if (this.isClient()) {
+      window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: booking }));
+    }
+    return booking;
+  }
+
+  static extendRentalSession(code: string, additionalHours: number): Booking | undefined {
+    const booking = this.getBookingByCode(code);
+    if (!booking) return undefined;
+
+    const currentEnd = booking.session_ends_at ? new Date(booking.session_ends_at).getTime() : Date.now();
+    const newEndTime = new Date(Math.max(currentEnd, Date.now()) + additionalHours * 60 * 60 * 1000);
+
+    booking.session_ends_at = newEndTime.toISOString();
+    booking.extension_hours = (booking.extension_hours || 0) + additionalHours;
+    booking.timer_status = 'active';
+    booking.notes = (booking.notes ? booking.notes + ' | ' : '') + `Extended +${additionalHours}h`;
+
+    this.saveBooking(booking);
+    if (this.isClient()) {
+      window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: booking }));
+    }
+    return booking;
+  }
+
+  static endRentalSession(code: string, status: BookingStatus = 'returned', notes?: string): Booking | undefined {
+    const booking = this.getBookingByCode(code);
+    if (!booking) return undefined;
+
+    booking.status = status;
+    booking.timer_status = 'ended';
+    if (notes) {
+      booking.notes = (booking.notes ? booking.notes + ' | ' : '') + notes;
+    }
+    this.saveBooking(booking);
+    if (this.isClient()) {
+      window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: booking }));
+    }
     return booking;
   }
 

@@ -13,9 +13,15 @@ import {
   X,
   FileCheck,
   ChevronDown,
+  Play,
+  Plus,
+  Timer,
+  MessageCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { AppStore } from '../../../lib/store';
 import { Booking, BookingStatus } from '../../../lib/types';
+import { DEFAULT_SETTINGS } from '../../../lib/kolhapur-data';
 
 export default function AdminBookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -24,16 +30,75 @@ export default function AdminBookingsPage() {
   const [inspectBooking, setInspectBooking] = useState<Booking | null>(null);
 
   const reloadData = () => {
-    setBookings([...AppStore.getBookings()]);
+    const list = AppStore.getBookings();
+    setBookings([...list]);
+    if (inspectBooking) {
+      const refreshed = list.find((b) => b.code === inspectBooking.code);
+      if (refreshed) setInspectBooking(refreshed);
+    }
   };
 
   useEffect(() => {
     reloadData();
+    const interval = setInterval(() => {
+      setBookings([...AppStore.getBookings()]);
+    }, 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleStatusChange = (code: string, newStatus: BookingStatus) => {
     AppStore.updateBookingStatus(code, newStatus);
     reloadData();
+  };
+
+  const handleStartTimer = (code: string, hours?: number) => {
+    AppStore.startRentalSession(code, hours);
+    reloadData();
+  };
+
+  const handleExtendTimer = (code: string, additionalHours: number) => {
+    AppStore.extendRentalSession(code, additionalHours);
+    reloadData();
+  };
+
+  const handleEndTimer = (code: string) => {
+    AppStore.endRentalSession(code, 'returned', 'Console collected and session ended by admin');
+    reloadData();
+  };
+
+  const getRemainingTimerBadge = (b: Booking) => {
+    if (!b.session_ends_at) {
+      if (b.status === 'confirmed') {
+        return (
+          <span className="text-[10px] font-medium text-emerald-400/80">Ready to Start</span>
+        );
+      }
+      return null;
+    }
+    const diff = new Date(b.session_ends_at).getTime() - Date.now();
+    if (diff <= 0) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-500/20 text-[#FF4D6A] border border-red-500/30">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#FF4D6A]" /> Expired
+        </span>
+      );
+    }
+    const mins = Math.floor(diff / 60000);
+    const hrs = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    const is15m = diff <= 15 * 60 * 1000;
+    return (
+      <span
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+          is15m
+            ? 'bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40 animate-pulse'
+            : 'bg-[#2EE59D]/20 text-[#2EE59D] border border-[#2EE59D]/30'
+        }`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full ${is15m ? 'bg-[#FFB020]' : 'bg-[#2EE59D]'}`} />
+        {hrs > 0 ? `${hrs}h ${remMins}m` : `${remMins}m`} left
+      </span>
+    );
   };
 
   const filteredBookings = bookings.filter((b) => {
@@ -160,34 +225,59 @@ export default function AdminBookingsPage() {
                     </p>
                   </td>
                   <td className="p-3.5">
-                    <span
-                      className={`capitalize px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
-                        b.status === 'confirmed'
-                          ? 'bg-[#2EE59D]/20 text-[#2EE59D] border border-[#2EE59D]/40'
-                          : b.status === 'delivered'
-                          ? 'bg-[#22E5FF]/20 text-[#22E5FF] border border-[#22E5FF]/40'
-                          : b.status === 'payment_submitted'
-                          ? 'bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40'
-                          : b.status === 'cancelled'
-                          ? 'bg-red-950/40 text-[#FF4D6A] border border-[#FF4D6A]/30'
-                          : 'bg-white/10 text-gray-300'
-                      }`}
-                    >
-                      {b.status.replace('_', ' ')}
-                    </span>
+                    <div className="flex flex-col gap-1 items-start">
+                      <span
+                        className={`capitalize px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          b.status === 'confirmed'
+                            ? 'bg-[#2EE59D]/20 text-[#2EE59D] border border-[#2EE59D]/40'
+                            : b.status === 'delivered'
+                            ? 'bg-[#22E5FF]/20 text-[#22E5FF] border border-[#22E5FF]/40'
+                            : b.status === 'payment_submitted'
+                            ? 'bg-[#FFB020]/20 text-[#FFB020] border border-[#FFB020]/40'
+                            : b.status === 'cancelled'
+                            ? 'bg-red-950/40 text-[#FF4D6A] border border-[#FF4D6A]/30'
+                            : 'bg-white/10 text-gray-300'
+                        }`}
+                      >
+                        {b.status.replace('_', ' ')}
+                      </span>
+                      {getRemainingTimerBadge(b)}
+                    </div>
                   </td>
                   <td className="p-3.5 text-right">
-                    <select
-                      value={b.status}
-                      onChange={(e) => handleStatusChange(b.code, e.target.value as BookingStatus)}
-                      className="px-2.5 py-1 rounded-lg text-xs bg-white/5 border border-white/15 text-gray-200 focus:outline-none focus:border-[#22E5FF]"
-                    >
-                      {allStatuses.map((st) => (
-                        <option key={st} value={st} className="bg-[#07090F]">
-                          {st.replace('_', ' ')}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex items-center justify-end gap-1.5">
+                      {b.status === 'confirmed' && (
+                        <button
+                          onClick={() => handleStartTimer(b.code, b.plan_hours)}
+                          title="Handover & Start Timer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-black text-black bg-[#2EE59D] hover:bg-[#2EE59D]/90 transition-all shadow-sm"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>Start Timer</span>
+                        </button>
+                      )}
+                      {b.status === 'delivered' && (
+                        <button
+                          onClick={() => handleExtendTimer(b.code, 1)}
+                          title="Extend +1 Hour"
+                          className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-xs font-bold text-[#22E5FF] bg-[#22E5FF]/10 hover:bg-[#22E5FF]/20 border border-[#22E5FF]/30 transition-all"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>1h</span>
+                        </button>
+                      )}
+                      <select
+                        value={b.status}
+                        onChange={(e) => handleStatusChange(b.code, e.target.value as BookingStatus)}
+                        className="px-2.5 py-1 rounded-lg text-xs bg-white/5 border border-white/15 text-gray-200 focus:outline-none focus:border-[#22E5FF]"
+                      >
+                        {allStatuses.map((st) => (
+                          <option key={st} value={st} className="bg-[#07090F]">
+                            {st.replace('_', ' ')}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -198,8 +288,8 @@ export default function AdminBookingsPage() {
 
       {/* Inspect Detail Modal */}
       {inspectBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="glass-panel bg-[#0D111D]/95 border-white/20 p-6 sm:p-8 max-w-lg w-full relative shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+          <div className="glass-panel bg-[#0D111D]/95 border-white/20 p-6 sm:p-8 max-w-lg w-full relative shadow-2xl my-8">
             <button
               onClick={() => setInspectBooking(null)}
               className="absolute top-4 right-4 text-gray-400 hover:text-white"
@@ -212,6 +302,92 @@ export default function AdminBookingsPage() {
             <p className="text-xs text-gray-400 mb-4">
               Customer: {inspectBooking.customer_name} ({inspectBooking.customer_phone})
             </p>
+
+            {/* Handover & Live Session Timer Controller */}
+            <div className="p-4 rounded-2xl bg-black/50 border border-white/10 mb-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <Timer className="w-4 h-4 text-[#22E5FF]" /> Live Session Controller
+                </span>
+                {getRemainingTimerBadge(inspectBooking)}
+              </div>
+
+              {!inspectBooking.session_started_at ? (
+                <div className="space-y-3 mt-3">
+                  <p className="text-xs text-gray-300">
+                    Console ready for customer handover. Starting timer transitions status to <b className="text-[#22E5FF]">Delivered</b> and activates the customer countdown clock.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => handleStartTimer(inspectBooking.code, inspectBooking.plan_hours || 3)}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] text-black font-extrabold text-xs inline-flex items-center justify-center gap-1.5 hover:scale-[1.02] transition-transform shadow-md shadow-[#2EE59D]/20"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      Start Plan Timer ({inspectBooking.plan_hours || 3} Hours)
+                    </button>
+                    <button
+                      onClick={() => handleStartTimer(inspectBooking.code, 1)}
+                      className="py-2.5 px-3 rounded-xl bg-white/10 text-white font-bold text-xs hover:bg-white/15"
+                    >
+                      Quick 1h Test
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 mt-3">
+                  <div className="grid grid-cols-2 gap-2 text-[11px] font-mono bg-white/5 p-2.5 rounded-xl border border-white/5">
+                    <div>
+                      <span className="text-gray-400 block">Started At:</span>
+                      <span className="text-white font-bold">
+                        {new Date(inspectBooking.session_started_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Scheduled Ends At:</span>
+                      <span className="text-white font-bold">
+                        {inspectBooking.session_ends_at
+                          ? new Date(inspectBooking.session_ends_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+                          : 'N/A'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      onClick={() => handleExtendTimer(inspectBooking.code, 1)}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#2EE59D]/20 text-[#2EE59D] border border-[#2EE59D]/30 font-bold text-xs hover:bg-[#2EE59D]/30 transition-colors inline-flex items-center justify-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" /> +1 Hour (₹200)
+                    </button>
+                    <button
+                      onClick={() => handleExtendTimer(inspectBooking.code, 2)}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#22E5FF]/20 text-[#22E5FF] border border-[#22E5FF]/30 font-bold text-xs hover:bg-[#22E5FF]/30 transition-colors inline-flex items-center justify-center gap-1"
+                    >
+                      <Plus className="w-3 h-3" /> +2 Hours (₹400)
+                    </button>
+                    <button
+                      onClick={() => handleEndTimer(inspectBooking.code)}
+                      className="w-full py-2 px-3 rounded-xl bg-red-950/40 text-[#FF4D6A] border border-[#FF4D6A]/30 font-bold text-xs hover:bg-red-950/60 transition-colors"
+                    >
+                      Mark Console Returned (Stop Timer)
+                    </button>
+                  </div>
+
+                  {/* Notify Customer WhatsApp Button */}
+                  <a
+                    href={`https://wa.me/${inspectBooking.customer_phone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                      `Hello ${inspectBooking.customer_name}! Your OO7 Gaming PS5 rental timer is active. Your session is scheduled until ${inspectBooking.session_ends_at ? new Date(inspectBooking.session_ends_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : ''}. Enjoy your gaming session!`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2 px-3 rounded-xl bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-bold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-emerald-500/20 transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    Send Timer Notification on WhatsApp
+                  </a>
+                </div>
+              )}
+            </div>
 
             <div className="space-y-3 text-xs mb-6">
               <div className="p-3 rounded-xl bg-white/5 border border-white/5">
