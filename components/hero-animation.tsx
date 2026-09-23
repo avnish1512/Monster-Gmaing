@@ -2,8 +2,21 @@
 
 import React from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Sparkles, ArrowRight, Clock, ShieldCheck, MapPin, Crown } from 'lucide-react';
 import { INITIAL_GAMES } from '../lib/kolhapur-data';
+
+const PS5Controller3D = dynamic(
+  () => import('@/components/ps5-controller-3d'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="relative w-full max-w-[760px] h-[340px] sm:h-[420px] md:h-[480px] lg:h-[520px] flex items-center justify-center">
+        <div className="w-12 h-12 rounded-full border-2 border-transparent border-t-[#22E5FF] border-r-[#FFB020] animate-spin" />
+      </div>
+    ),
+  }
+);
 
 /* ─── Featured game cards shown beside the controller ──────────────────── */
 const FEATURED_GAMES = [
@@ -86,17 +99,9 @@ export default function HeroAnimation() {
           </p>
         </div>
 
-        {/* ── Controller (Standalone, Large) ─────────────────────────── */}
-        <div className="hero-entrance hero-entrance--d3 flex items-center justify-center mb-8 md:mb-10">
-          <div className="hero-controller-wrapper">
-            <div className="hero-controller-glow" />
-            <img
-              src="/ps5-controller.jpg"
-              alt="PS5 DualSense Wireless Controller"
-              className="hero-controller-img"
-              draggable={false}
-            />
-          </div>
+        {/* ── 3D DualSense Controller (Interactive) ───────────────────── */}
+        <div className="hero-entrance hero-entrance--d3 flex items-center justify-center mb-6 md:mb-8 w-full">
+          <PS5Controller3D />
         </div>
 
         {/* ── Game Cards — Horizontal Rail ─────────────────────────────── */}
