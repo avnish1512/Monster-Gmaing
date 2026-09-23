@@ -3,8 +3,8 @@ import { Addon, ConsoleFleet, Game, Plan, Settings } from './types';
 export const DEFAULT_SETTINGS: Settings = {
   brand_name: 'OO7 Gaming',
   tagline: 'PS5 Hourly Doorstep Rentals in Kolhapur',
-  contact_phone: '+919876543210',
-  whatsapp_number: '919876543210',
+  contact_phone: '+917249527509',
+  whatsapp_number: '917249527509',
   upi_id: 'oo7gaming@oksbi',
   upi_payee_name: 'OO7 Gaming Kolhapur',
   deposit_mode: 'with_booking',

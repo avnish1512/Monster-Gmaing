@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { AppStore } from '../lib/store';
 import {
+  DEFAULT_SETTINGS,
   INITIAL_GAMES,
   KOLHAPUR_AREAS,
   TRANSLATIONS,
@@ -466,7 +467,7 @@ export default function HomePage() {
                   Book Console With Free Delivery
                 </Link>
                 <a
-                  href={`https://wa.me/919876543210?text=${encodeURIComponent('Hi OO7 Gaming Kolhapur, can you deliver a PS5 to my area today?')}`}
+                  href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp_number}?text=${encodeURIComponent('Hi OO7 Gaming Kolhapur, can you deliver a PS5 to my area today?')}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold text-gray-200 bg-white/5 border border-white/10 hover:bg-white/10 transition-colors"

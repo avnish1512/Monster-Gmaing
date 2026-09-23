@@ -5,8 +5,8 @@ insert into settings (key, value) values
 ('app_config', '{
   "brand_name": "OO7 Gaming Kolhapur",
   "tagline": "PS5 On Rent At Your Doorstep in Kolhapur | ₹200/Hour",
-  "contact_phone": "+919876543210",
-  "whatsapp_number": "919876543210",
+  "contact_phone": "+917249527509",
+  "whatsapp_number": "917249527509",
   "upi_id": "oo7gaming@oksbi",
   "upi_payee_name": "OO7 Gaming Console Rentals",
   "deposit_mode": "with_booking",

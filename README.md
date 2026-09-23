@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎮 OO7 Gaming — Premium PS5 Hourly Rental Platform (Kolhapur)
 
-## Getting Started
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Favnish1512%2FOO7-Gaming)
 
-First, run the development server:
+A full-stack, hyper-localized PlayStation 5 hourly doorstep rental web application crafted for **OO7 Gaming Kolhapur**. Built with Next.js 16 (App Router), TypeScript, Tailwind CSS, Lucide icons, and optional Supabase backend integration.
+
+---
+
+## 🚀 Instant Vercel Deployment
+
+Deploying this project to Vercel takes less than 2 minutes:
+
+1. **Push to your GitHub repository** (already set up at [github.com/avnish1512/OO7-Gaming](https://github.com/avnish1512/OO7-Gaming)).
+2. Go to [vercel.com/new](https://vercel.com/new) and log in with GitHub.
+3. Click **Import** next to `OO7-Gaming`.
+4. (Optional) In the **Environment Variables** section, add your Supabase credentials:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `CRON_SECRET`
+5. Click **Deploy**. Vercel will automatically build and publish your site with a custom `.vercel.app` URL and free SSL certificate.
+
+> **Note**: Even without Supabase environment variables configured, the application functions in instant-preview mode using an intelligent client-side store!
+
+---
+
+## ⚙️ Environment Variables
+
+Copy `.env.example` to `.env.local` for local development:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Optional | Your Supabase project URL (`https://xyz.supabase.co`) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Your Supabase public anonymous API key |
+| `CRON_SECRET` | Optional | Secret key to protect `/api/cron/release-holds` |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🗄️ Database Setup (Supabase)
 
-## Learn More
+To enable persistent cloud storage with Supabase:
 
-To learn more about Next.js, take a look at the following resources:
+1. Create a project at [supabase.com](https://supabase.com).
+2. Go to the **SQL Editor** in your Supabase dashboard.
+3. Run the schema migration script: [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql).
+4. Run the seed data script to populate settings, consoles, and games: [`supabase/seed.sql`](supabase/seed.sql).
+5. Copy your Project URL and Anon Key into your Vercel Project Settings under **Environment Variables**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 💻 Local Development
 
-## Deploy on Vercel
+Run the development server locally:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm install
+npm run dev
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+To verify production compilation before pushing:
+
+```bash
+npm run build
+```
+
+---
+
+## ✨ Features Included
+
+- **Hourly Booking Engine**: Interactive calendar slot selection (10 AM to 8 PM) with dynamic multi-unit PS5 availability calculation.
+- **Dynamic Pricing Calculator**: Automatic ₹200/hour pricing, extra dual-sense controllers (+₹100), customizable refundable security deposit (₹1,000), and free delivery in Kolhapur.
+- **UPI QR Code Payment**: Dynamic generation of UPI QR codes with payee name, exact order total, transaction reference code, and screenshot upload proof.
+- **Admin Control Panel**: Real-time console fleet monitoring, game catalog management, bookings overview, payment approvals/rejections, and master business configuration settings.
+- **WhatsApp Direct Integration**: Instant pre-filled WhatsApp notifications for delivery coordination and live support.
+- **Bilingual Interface**: Seamless 1-click toggle between English and Marathi (मराठी) across core pages.
+- **Vercel Cron Automation**: Background worker configured via `vercel.json` to automatically release expired 30-minute booking holds.
