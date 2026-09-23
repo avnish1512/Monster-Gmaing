@@ -86,30 +86,9 @@ export default function HeroAnimation() {
           </p>
         </div>
 
-        {/* ── Controller + Game Cards Layout ──────────────────────────── */}
-        <div className="hero-entrance hero-entrance--d3 relative flex items-center justify-center mb-10 md:mb-14">
-          {/* Left Game Cards */}
-          <div className="hero-game-stack hero-game-stack--left hidden md:flex flex-col gap-3">
-            {FEATURED_GAMES.slice(0, 2).map((game, i) => (
-              <div
-                key={game.id}
-                className="hero-game-card hero-slide-left"
-                style={{ animationDelay: `${0.8 + i * 0.15}s` }}
-              >
-                <div className="hero-game-card__cover">
-                  <img src={getCover(game.id)} alt={game.title} />
-                </div>
-                <div className="hero-game-card__info">
-                  <span className="hero-game-card__title">{game.title}</span>
-                  <span className="hero-game-card__genre">{game.genre}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Center Controller */}
+        {/* ── Controller (Standalone, Large) ─────────────────────────── */}
+        <div className="hero-entrance hero-entrance--d3 flex items-center justify-center mb-8 md:mb-10">
           <div className="hero-controller-wrapper">
-            {/* Radial glow behind controller */}
             <div className="hero-controller-glow" />
             <img
               src="/ps5-controller.jpg"
@@ -118,44 +97,30 @@ export default function HeroAnimation() {
               draggable={false}
             />
           </div>
+        </div>
 
-          {/* Right Game Cards */}
-          <div className="hero-game-stack hero-game-stack--right hidden md:flex flex-col gap-3">
-            {FEATURED_GAMES.slice(2, 4).map((game, i) => (
+        {/* ── Game Cards — Horizontal Rail ─────────────────────────────── */}
+        <div className="hero-entrance hero-entrance--d4 mb-10 md:mb-14">
+          <div className="hero-games-rail">
+            {FEATURED_GAMES.map((game, i) => (
               <div
                 key={game.id}
-                className="hero-game-card hero-slide-right"
-                style={{ animationDelay: `${0.8 + i * 0.15}s` }}
+                className="hero-rail-card hero-slide-up"
+                style={{ animationDelay: `${0.7 + i * 0.12}s` }}
               >
-                <div className="hero-game-card__cover">
+                <div className="hero-rail-card__cover">
                   <img src={getCover(game.id)} alt={game.title} />
+                  <div className="hero-rail-card__overlay">
+                    <span className="hero-rail-card__badge">PS Plus</span>
+                  </div>
                 </div>
-                <div className="hero-game-card__info">
-                  <span className="hero-game-card__title">{game.title}</span>
-                  <span className="hero-game-card__genre">{game.genre}</span>
+                <div className="hero-rail-card__info">
+                  <span className="hero-rail-card__title">{game.title}</span>
+                  <span className="hero-rail-card__genre">{game.genre}</span>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-
-        {/* ── Mobile Game Cards (horizontal scroll) ───────────────────── */}
-        <div className="hero-entrance hero-entrance--d4 flex md:hidden gap-3 overflow-x-auto pb-4 mb-6 px-1 snap-x snap-mandatory scrollbar-hide">
-          {FEATURED_GAMES.map((game, i) => (
-            <div
-              key={game.id}
-              className="hero-game-card hero-slide-up min-w-[160px] snap-center"
-              style={{ animationDelay: `${1.0 + i * 0.12}s` }}
-            >
-              <div className="hero-game-card__cover">
-                <img src={getCover(game.id)} alt={game.title} />
-              </div>
-              <div className="hero-game-card__info">
-                <span className="hero-game-card__title">{game.title}</span>
-                <span className="hero-game-card__genre">{game.genre}</span>
-              </div>
-            </div>
-          ))}
         </div>
 
         {/* ── CTA Buttons ─────────────────────────────────────────────── */}
