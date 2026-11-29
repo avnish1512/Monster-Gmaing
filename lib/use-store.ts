@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { AppStore, STORAGE_KEYS } from './store';
 import {
   DEFAULT_SETTINGS,
@@ -134,19 +134,59 @@ export const useBlockedDates = createStorageHook<string[]>(
   EMPTY_STRINGS
 );
 
+interface NowEntry {
+  value: number;
+  listeners: Set<() => void>;
+  timer: ReturnType<typeof setInterval> | null;
+}
+
+const nowSubscribers = new Map<number, NowEntry>();
+
+function getOrCreateNowEntry(intervalMs: number): NowEntry {
+  let entry = nowSubscribers.get(intervalMs);
+  if (!entry) {
+    entry = { value: Date.now(), listeners: new Set(), timer: null };
+    nowSubscribers.set(intervalMs, entry);
+  }
+  return entry;
+}
+
 /**
- * Pure React hook providing current epoch ms on client, ticking on interval.
- * Avoids impure Date.now() during render while satisfying react-hooks/set-state-in-effect.
+ * Hydration-safe React hook providing current epoch ms on client, ticking on interval.
+ * Returns 0 during SSR and initial hydration pass so server/client HTML match identically.
  */
 export function useNow(intervalMs: number = 1000): number {
-  const [now, setNow] = useState<number>(() => Date.now());
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      if (typeof window === 'undefined') return () => {};
+      const entry = getOrCreateNowEntry(intervalMs);
+      entry.listeners.add(onStoreChange);
+      if (!entry.timer) {
+        entry.value = Date.now();
+        entry.timer = setInterval(() => {
+          const current = nowSubscribers.get(intervalMs);
+          if (!current) return;
+          current.value = Date.now();
+          current.listeners.forEach((cb) => cb());
+        }, intervalMs);
+      }
+      return () => {
+        const current = nowSubscribers.get(intervalMs);
+        if (!current) return;
+        current.listeners.delete(onStoreChange);
+        if (current.listeners.size === 0 && current.timer) {
+          clearInterval(current.timer);
+          current.timer = null;
+          nowSubscribers.delete(intervalMs);
+        }
+      };
+    },
+    [intervalMs]
+  );
 
-  useEffect(() => {
-    const id = setInterval(() => {
-      setNow(Date.now());
-    }, intervalMs);
-    return () => clearInterval(id);
+  const getSnapshot = useCallback(() => {
+    return getOrCreateNowEntry(intervalMs).value;
   }, [intervalMs]);
 
-  return now;
+  return useSyncExternalStore(subscribe, getSnapshot, () => 0);
 }

@@ -114,9 +114,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${syne.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-screen flex flex-col bg-[#06070B] text-[#F2F5FC] antialiased selection:bg-[#22E5FF]/25 selection:text-[#22E5FF]">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen flex flex-col bg-[#06070B] text-[#F2F5FC] antialiased selection:bg-[#22E5FF]/25 selection:text-[#22E5FF]"
+      >
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}

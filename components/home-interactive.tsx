@@ -67,6 +67,7 @@ export default function HomeInteractive() {
 
   // Live availability preview for Today or Tomorrow
   const previewSlots = useMemo(() => {
+    if (nowMs <= 0) return [];
     const baseDate = new Date(nowMs);
     if (slotPreviewDay === 'tomorrow') {
       baseDate.setDate(baseDate.getDate() + 1);

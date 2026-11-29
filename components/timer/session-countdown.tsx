@@ -69,11 +69,12 @@ export function SessionCountdown({
   onAdminEnd,
 }: SessionCountdownProps) {
   const nowMs = useNow(1000);
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(() =>
-    typeof window !== 'undefined' && 'Notification' in window
+  const [permissionOverride, setPermissionOverride] = useState<NotificationPermission | null>(null);
+  const notificationPermission: NotificationPermission =
+    permissionOverride ??
+    (nowMs > 0 && typeof window !== 'undefined' && 'Notification' in window
       ? Notification.permission
-      : 'default'
-  );
+      : 'default');
   const chimePlayedRef = useRef<boolean>(false);
   const notified15mRef = useRef<boolean>(false);
   const notifiedEndedRef = useRef<boolean>(false);
@@ -81,14 +82,15 @@ export function SessionCountdown({
   const requestNotificationPermission = async () => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
       const perm = await Notification.requestPermission();
-      setNotificationPermission(perm);
+      setPermissionOverride(perm);
     }
   };
 
   const isSessionStarted = Boolean(booking.session_started_at);
-  const timeLeftMs = booking.session_ends_at
-    ? new Date(booking.session_ends_at).getTime() - nowMs
-    : (booking.plan_hours || 3) * 3600000;
+  const timeLeftMs =
+    booking.session_ends_at && nowMs > 0
+      ? new Date(booking.session_ends_at).getTime() - nowMs
+      : (booking.plan_hours || 3) * 3600000;
 
   const isExpired = isSessionStarted && timeLeftMs <= 0;
   const is15MinWarning = isSessionStarted && !isExpired && timeLeftMs <= 15 * 60 * 1000;
