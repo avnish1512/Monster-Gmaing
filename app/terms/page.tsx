@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { Shield, Globe, CheckCircle2, ArrowRight } from 'lucide-react';
+import { AppStore } from '../../lib/store';
+import { useHydrated, useLanguage } from '../../lib/use-store';
 
 export default function TermsPage() {
-  const [lang, setLang] = useState<'en' | 'mr'>('en');
+  const hydrated = useHydrated();
+  const lang = useLanguage();
+  const activeLang = hydrated ? lang : 'en';
 
   const termsEn = [
     {
@@ -18,7 +22,7 @@ export default function TermsPage() {
     },
     {
       title: '3. Booking and Manual UPI Payment',
-      body: 'All payments must be made directly via UPI using the exact QR code or UPI ID provided on the official payment page. A booking is confirmed only after our admin verifies the funds in our business bank account or official UPI app. Unpaid holds without proof are automatically cancelled after 30 minutes.',
+      body: 'All advance and UPI payments must be made directly using the exact QR code or UPI ID provided on the official payment page. A booking is confirmed only after our admin verifies the funds in our business bank account or official UPI app. Unpaid holds without proof are automatically cancelled after 30 minutes.',
     },
     {
       title: '4. Refundable Security Deposit',
@@ -58,11 +62,11 @@ export default function TermsPage() {
     },
     {
       title: '13. Privacy & Data Protection',
-      body: 'Under India\'s Digital Personal Data Protection (DPDP) Act 2023, customer identification photos and contact information are securely stored solely for rental risk management and are purged after successful return inspection.',
+      body: "Under India's Digital Personal Data Protection (DPDP) Act 2023, customer identification photos and contact information are securely stored solely for rental risk management and are purged after successful return inspection.",
     },
     {
       title: '14. Limitation of Liability',
-      body: 'To the maximum extent permitted by applicable law, OO7 Gaming\'s liability for any rental dispute is strictly limited to the rental amount paid by the customer for that booking.',
+      body: "To the maximum extent permitted by applicable law, OO7 Gaming's liability for any rental dispute is strictly limited to the rental amount paid by the customer for that booking.",
     },
     {
       title: '15. Governing Law and Jurisdiction',
@@ -129,57 +133,64 @@ export default function TermsPage() {
     },
   ];
 
-  const currentTerms = lang === 'mr' ? termsMr : termsEn;
+  const currentTerms = activeLang === 'mr' ? termsMr : termsEn;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      {/* Header */}
       <div className="glass-panel p-6 sm:p-8 mb-8">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
           <div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#2EE59D]/10 text-[#2EE59D] border border-[#2EE59D]/30 mb-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#2EE59D]/10 text-[#2EE59D] border border-[#2EE59D]/30 mb-2">
               <Shield className="w-3.5 h-3.5" />
               Terms of Service v1.0
             </span>
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-white">
-              Terms & Conditions
+            <h1 className="font-heading text-2xl sm:text-4xl font-extrabold text-white">
+              Terms &amp; Conditions
             </h1>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-[#8E97AD] mt-1">
               Last updated: September 2026 • Governing Kolhapur PS5 Console Rentals
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={() => AppStore.setLanguage(activeLang === 'en' ? 'mr' : 'en')}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white/5 hover:bg-white/10 border border-white/15 text-white transition-colors"
+          >
+            <Globe className="w-4 h-4 text-[#22E5FF]" />
+            <span>{activeLang === 'en' ? 'मराठी मध्ये वाचा' : 'Read in English'}</span>
+          </button>
         </div>
 
-        {/* Sony Disclaimer Notice Box */}
         <div className="mt-6 p-4 rounded-xl bg-[#2F6BFF]/10 border border-[#2F6BFF]/30 text-xs text-gray-300 leading-relaxed">
-          <strong className="text-white">Independent Entity Notice:</strong> OO7 Gaming Kolhapur operates solely as an independent electronics equipment rental service in Kolhapur, Maharashtra. We are not an authorized agent, gaming cafe, or subsidiary of Sony Interactive Entertainment Inc. All product names, trademarks, and registered trademarks are property of their respective owners.
+          <strong className="text-white">Independent Entity Notice:</strong> OO7 Gaming Kolhapur
+          operates solely as an independent electronics equipment rental service in Kolhapur,
+          Maharashtra. We are not an authorized agent, gaming cafe, or subsidiary of Sony Interactive
+          Entertainment Inc. All product names and trademarks are property of their respective owners.
         </div>
       </div>
 
-      {/* Clauses Container */}
       <div className="space-y-4 mb-12">
         {currentTerms.map((clause, idx) => (
           <div key={idx} className="glass-panel p-5 sm:p-6">
-            <h3 className="text-base font-bold text-white mb-2 flex items-center gap-2">
+            <h2 className="text-base font-bold text-white mb-2 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#22E5FF] shrink-0" />
               <span>{clause.title}</span>
-            </h3>
-            <p className="text-xs sm:text-sm text-gray-300 leading-relaxed pl-6">
-              {clause.body}
-            </p>
+            </h2>
+            <p className="text-xs sm:text-sm text-[#BAC3D6] leading-relaxed pl-6">{clause.body}</p>
           </div>
         ))}
       </div>
 
-      {/* Bottom CTA */}
       <div className="glass-panel p-6 text-center">
-        <h3 className="text-lg font-bold text-white mb-2">Ready to start gaming?</h3>
-        <p className="text-xs text-gray-400 mb-4 max-w-md mx-auto">
-          By continuing with your booking, you confirm that you have read and agreed to the above terms.
+        <h3 className="font-heading text-lg font-bold text-white mb-2">Ready to start gaming?</h3>
+        <p className="text-xs text-[#8E97AD] mb-4 max-w-md mx-auto">
+          By continuing with your booking, you confirm that you have read and agreed to the above
+          terms.
         </p>
         <Link
           href="/book"
-          className="inline-flex items-center justify-center px-6 py-3 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#2F6BFF] to-[#22E5FF] shadow-lg shadow-[#2F6BFF]/30 hover:scale-[1.02] transition-transform"
+          className="inline-flex items-center justify-center px-6 py-3 rounded-xl text-xs font-extrabold text-[#06070B] bg-gradient-to-r from-[#FFB020] to-[#22E5FF] shadow-lg hover:scale-[1.02] transition-transform"
         >
           Proceed to Booking <ArrowRight className="w-4 h-4 ml-1.5" />
         </Link>

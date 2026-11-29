@@ -1,8 +1,8 @@
-import { Booking, ConsoleFleet, Plan } from './types';
+import type { Booking, ConsoleFleet, Plan } from './types';
 
 export interface DaySlot {
-  timeStr: string;      // e.g. "10:00 AM"
-  hour24: number;       // 10
+  timeStr: string;
+  hour24: number;
   startDate: Date;
   endDate: Date;
   isAvailable: boolean;
@@ -17,6 +17,14 @@ export interface MonthDayStatus {
   status: DayStatus;
   availableSlotCount: number;
   totalSlotCount: number;
+  isPeak?: boolean;
+}
+
+export function formatDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 /**
@@ -33,7 +41,7 @@ export function intervalsOverlap(
 
 /**
  * Generates all time slots for a given day and plan duration,
- * testing them against active consoles, existing bookings, and buffer times.
+ * testing them against active consoles, existing bookings, blocked dates, and buffer times.
  */
 export function calculateDaySlots(
   date: Date,
@@ -43,24 +51,26 @@ export function calculateDaySlots(
   bufferMinutes: number = 60,
   deliveryStartHour: number = 10,
   deliveryEndHour: number = 20,
-  now: Date = new Date()
+  now: Date = new Date(),
+  blockedDates: string[] = []
 ): DaySlot[] {
   const activeConsoles = consoles.filter((c) => c.status === 'active');
   const slots: DaySlot[] = [];
 
-  // If no consoles active, all closed
   if (activeConsoles.length === 0) {
     return [];
   }
 
-  // Generate slots on the hour: 10:00, 11:00, ..., 20:00
+  const dateStr = formatDateKey(date);
+  if (blockedDates.includes(dateStr)) {
+    return [];
+  }
+
   for (let hour = deliveryStartHour; hour <= deliveryEndHour; hour++) {
     const slotStart = new Date(date);
     slotStart.setHours(hour, 0, 0, 0);
 
     const slotEnd = new Date(slotStart.getTime() + plan.hours * 60 * 60 * 1000);
-
-    // Buffer range: [slotStart - buffer, slotEnd + buffer]
     const holdStart = new Date(slotStart.getTime() - bufferMinutes * 60 * 1000);
     const holdEnd = new Date(slotEnd.getTime() + bufferMinutes * 60 * 1000);
 
@@ -70,7 +80,6 @@ export function calculateDaySlots(
       hour12: true,
     });
 
-    // Check same-day constraint: Must be at least 3 hours from now if today
     const diffHoursFromNow = (slotStart.getTime() - now.getTime()) / (1000 * 60 * 60);
     if (diffHoursFromNow < 3) {
       slots.push({
@@ -84,9 +93,7 @@ export function calculateDaySlots(
       continue;
     }
 
-    // Check console availability
-    // Find an active console that has NO overlapping booking (including buffer)
-    let assignedConsoleId: string | undefined = undefined;
+    let assignedConsoleId: string | undefined;
 
     for (const consoleUnit of activeConsoles) {
       const consoleBookings = existingBookings.filter(
@@ -96,14 +103,18 @@ export function calculateDaySlots(
       );
 
       const hasConflict = consoleBookings.some((b) => {
-        const bHoldStart = new Date(b.hold_start || new Date(new Date(b.start_at).getTime() - bufferMinutes * 60000));
-        const bHoldEnd = new Date(b.hold_end || new Date(new Date(b.end_at).getTime() + bufferMinutes * 60000));
+        const bHoldStart = new Date(
+          b.hold_start || new Date(new Date(b.start_at).getTime() - bufferMinutes * 60000)
+        );
+        const bHoldEnd = new Date(
+          b.hold_end || new Date(new Date(b.end_at).getTime() + bufferMinutes * 60000)
+        );
         return intervalsOverlap(holdStart, holdEnd, bHoldStart, bHoldEnd);
       });
 
       if (!hasConflict) {
         assignedConsoleId = consoleUnit.id;
-        break; // found a free console
+        break;
       }
     }
 
@@ -126,28 +137,30 @@ export function calculateDaySlots(
  */
 export function calculateMonthOverview(
   year: number,
-  month: number, // 0-indexed
+  month: number,
   plan: Plan,
   existingBookings: Booking[],
   consoles: ConsoleFleet[],
   blockedDates: string[] = [],
   peakDates: string[] = [],
-  now: Date = new Date()
+  now: Date = new Date(),
+  bufferMinutes: number = 60,
+  deliveryStartHour: number = 10,
+  deliveryEndHour: number = 20,
+  maxAdvanceDays: number = 30
 ): Record<string, MonthDayStatus> {
   const result: Record<string, MonthDayStatus> = {};
   const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const maxDate = new Date(startOfToday.getTime() + maxAdvanceDays * 24 * 60 * 60 * 1000);
 
   for (let day = 1; day <= daysInMonth; day++) {
     const dayDate = new Date(year, month, day);
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
-    // Past date check
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const isPast = dayDate < startOfToday;
-
-    // Advance window check (max 30 days)
-    const maxDate = new Date(startOfToday.getTime() + 30 * 24 * 60 * 60 * 1000);
     const isBeyondMax = dayDate > maxDate;
+    const isPeak = peakDates.includes(dateStr);
 
     if (isPast || isBeyondMax || blockedDates.includes(dateStr)) {
       result[dateStr] = {
@@ -155,32 +168,31 @@ export function calculateMonthOverview(
         status: 'closed',
         availableSlotCount: 0,
         totalSlotCount: 0,
+        isPeak,
       };
       continue;
     }
 
-    // Calculate slots for this day
     const daySlots = calculateDaySlots(
       dayDate,
       plan,
       existingBookings,
       consoles,
-      60,
-      10,
-      20,
-      now
+      bufferMinutes,
+      deliveryStartHour,
+      deliveryEndHour,
+      now,
+      blockedDates
     );
 
     const total = daySlots.length;
     const available = daySlots.filter((s) => s.isAvailable).length;
 
     let status: DayStatus = 'available';
-    if (available === 0) {
+    if (available === 0 || total === 0) {
       status = 'fully_booked';
     } else if (available / total <= 0.3) {
       status = 'limited';
-    } else {
-      status = 'available';
     }
 
     result[dateStr] = {
@@ -188,6 +200,7 @@ export function calculateMonthOverview(
       status,
       availableSlotCount: available,
       totalSlotCount: total,
+      isPeak,
     };
   }
 

@@ -16,10 +16,9 @@ import {
   INITIAL_CONSOLES,
   INITIAL_GAMES,
   INITIAL_PLANS,
-  INITIAL_ADDONS,
 } from './kolhapur-data';
 
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   SETTINGS: 'oo7_settings',
   BOOKINGS: 'oo7_bookings',
   PAYMENTS: 'oo7_payments',
@@ -30,9 +29,24 @@ const STORAGE_KEYS = {
   LANGUAGE: 'oo7_language',
   USERS: 'oo7_users',
   CURRENT_USER: 'oo7_current_user',
-};
+} as const;
 
-// Normalize Indian 10-digit phone
+export type AppEventName =
+  | 'auth_change'
+  | 'language_change'
+  | 'session_timer_updated'
+  | 'client_data_cleared'
+  | 'profile_change'
+  | 'store_updated';
+
+export function emitAppEvent(name: AppEventName, detail?: unknown): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(name, { detail }));
+  if (name !== 'store_updated') {
+    window.dispatchEvent(new CustomEvent('store_updated', { detail: name }));
+  }
+}
+
 export function normalizePhone(rawPhone: string): string {
   const digits = (rawPhone || '').replace(/\D/g, '');
   if (digits.length >= 10) {
@@ -41,14 +55,12 @@ export function normalizePhone(rawPhone: string): string {
   return digits;
 }
 
-// Normalize email for case-insensitive lookup
 export function normalizeEmail(rawEmail: string): string {
   return rawEmail ? rawEmail.trim().toLowerCase() : '';
 }
 
 export const INITIAL_USERS: CustomerUser[] = [];
 
-// Generate human-friendly booking code like OO7-4F7Q2
 export function generateBookingCode(): string {
   const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
   let randomPart = '';
@@ -58,15 +70,18 @@ export function generateBookingCode(): string {
   return `OO7-${randomPart}`;
 }
 
-const SAMPLE_BOOKINGS: Booking[] = [];
-const SAMPLE_PAYMENTS: Payment[] = [];
+export function generateClientId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 export class AppStore {
   private static isClient(): boolean {
     return typeof window !== 'undefined';
   }
 
-  // Get Settings
   static getSettings(): Settings {
     if (!this.isClient()) return DEFAULT_SETTINGS;
     try {
@@ -80,27 +95,26 @@ export class AppStore {
   static saveSettings(settings: Settings): void {
     if (!this.isClient()) return;
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    emitAppEvent('store_updated', STORAGE_KEYS.SETTINGS);
   }
 
-  // Language: 'en' | 'mr'
   static getLanguage(): 'en' | 'mr' {
     if (!this.isClient()) return 'en';
-    return (localStorage.getItem(STORAGE_KEYS.LANGUAGE) as 'en' | 'mr') || 'en';
+    const val = localStorage.getItem(STORAGE_KEYS.LANGUAGE);
+    return val === 'mr' ? 'mr' : 'en';
   }
 
   static setLanguage(lang: 'en' | 'mr'): void {
     if (!this.isClient()) return;
     localStorage.setItem(STORAGE_KEYS.LANGUAGE, lang);
-    window.dispatchEvent(new CustomEvent('language_change', { detail: lang }));
+    emitAppEvent('language_change', lang);
   }
 
-  // Bookings
   static getBookings(): Booking[] {
     if (!this.isClient()) return [];
     try {
       const data = localStorage.getItem(STORAGE_KEYS.BOOKINGS);
       let list: Booking[] = data ? JSON.parse(data) : [];
-      // Clean any legacy demo bookings
       const filtered = list.filter((b) => b && !b.id.startsWith('b-demo-'));
       if (filtered.length !== list.length) {
         localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(filtered));
@@ -132,9 +146,14 @@ export class AppStore {
       bookings.unshift(booking);
     }
     localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(bookings));
+    emitAppEvent('store_updated', STORAGE_KEYS.BOOKINGS);
   }
 
-  static updateBookingStatus(code: string, newStatus: BookingStatus, notes?: string): Booking | undefined {
+  static updateBookingStatus(
+    code: string,
+    newStatus: BookingStatus,
+    notes?: string
+  ): Booking | undefined {
     const booking = this.getBookingByCode(code);
     if (!booking) return undefined;
     booking.status = newStatus;
@@ -155,12 +174,11 @@ export class AppStore {
     booking.status = 'delivered';
     booking.extension_hours = 0;
     booking.timer_status = 'active';
-    booking.notes = (booking.notes ? booking.notes + ' | ' : '') + `Timer started: ${durationHours}h duration`;
+    booking.notes =
+      (booking.notes ? booking.notes + ' | ' : '') + `Timer started: ${durationHours}h duration`;
 
     this.saveBooking(booking);
-    if (this.isClient()) {
-      window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: booking }));
-    }
+    emitAppEvent('session_timer_updated', booking);
     return booking;
   }
 
@@ -168,7 +186,9 @@ export class AppStore {
     const booking = this.getBookingByCode(code);
     if (!booking) return undefined;
 
-    const currentEnd = booking.session_ends_at ? new Date(booking.session_ends_at).getTime() : Date.now();
+    const currentEnd = booking.session_ends_at
+      ? new Date(booking.session_ends_at).getTime()
+      : Date.now();
     const newEndTime = new Date(Math.max(currentEnd, Date.now()) + additionalHours * 60 * 60 * 1000);
 
     booking.session_ends_at = newEndTime.toISOString();
@@ -177,13 +197,15 @@ export class AppStore {
     booking.notes = (booking.notes ? booking.notes + ' | ' : '') + `Extended +${additionalHours}h`;
 
     this.saveBooking(booking);
-    if (this.isClient()) {
-      window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: booking }));
-    }
+    emitAppEvent('session_timer_updated', booking);
     return booking;
   }
 
-  static endRentalSession(code: string, status: BookingStatus = 'returned', notes?: string): Booking | undefined {
+  static endRentalSession(
+    code: string,
+    status: BookingStatus = 'returned',
+    notes?: string
+  ): Booking | undefined {
     const booking = this.getBookingByCode(code);
     if (!booking) return undefined;
 
@@ -193,19 +215,15 @@ export class AppStore {
       booking.notes = (booking.notes ? booking.notes + ' | ' : '') + notes;
     }
     this.saveBooking(booking);
-    if (this.isClient()) {
-      window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: booking }));
-    }
+    emitAppEvent('session_timer_updated', booking);
     return booking;
   }
 
-  // Payments
   static getPayments(): Payment[] {
     if (!this.isClient()) return [];
     try {
       const data = localStorage.getItem(STORAGE_KEYS.PAYMENTS);
       let list: Payment[] = data ? JSON.parse(data) : [];
-      // Clean any legacy demo payments
       const filtered = list.filter((p) => p && !p.id.startsWith('pay-demo-'));
       if (filtered.length !== list.length) {
         localStorage.setItem(STORAGE_KEYS.PAYMENTS, JSON.stringify(filtered));
@@ -227,6 +245,7 @@ export class AppStore {
       payments.unshift(payment);
     }
     localStorage.setItem(STORAGE_KEYS.PAYMENTS, JSON.stringify(payments));
+    emitAppEvent('store_updated', STORAGE_KEYS.PAYMENTS);
   }
 
   static verifyPayment(paymentId: string, verifiedBy: string = 'Admin'): boolean {
@@ -238,8 +257,6 @@ export class AppStore {
     payment.verified_by = verifiedBy;
     payment.verified_at = new Date().toISOString();
     this.savePayment(payment);
-
-    // Also update associated booking to 'confirmed'
     this.updateBookingStatus(payment.booking_code, 'confirmed');
     return true;
   }
@@ -252,13 +269,10 @@ export class AppStore {
     payment.status = 'rejected';
     payment.reject_reason = reason;
     this.savePayment(payment);
-
-    // Keep booking in pending_payment so customer can re-submit
     this.updateBookingStatus(payment.booking_code, 'pending_payment', `Payment rejected: ${reason}`);
     return true;
   }
 
-  // Consoles
   static getConsoles(): ConsoleFleet[] {
     if (!this.isClient()) return INITIAL_CONSOLES;
     try {
@@ -272,9 +286,9 @@ export class AppStore {
   static saveConsoles(consoles: ConsoleFleet[]): void {
     if (!this.isClient()) return;
     localStorage.setItem(STORAGE_KEYS.CONSOLES, JSON.stringify(consoles));
+    emitAppEvent('store_updated', STORAGE_KEYS.CONSOLES);
   }
 
-  // Games
   static getGames(): Game[] {
     if (!this.isClient()) return INITIAL_GAMES;
     try {
@@ -288,9 +302,9 @@ export class AppStore {
   static saveGames(games: Game[]): void {
     if (!this.isClient()) return;
     localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(games));
+    emitAppEvent('store_updated', STORAGE_KEYS.GAMES);
   }
 
-  // Plans
   static getPlans(): Plan[] {
     if (!this.isClient()) return INITIAL_PLANS;
     try {
@@ -304,9 +318,9 @@ export class AppStore {
   static savePlans(plans: Plan[]): void {
     if (!this.isClient()) return;
     localStorage.setItem(STORAGE_KEYS.PLANS, JSON.stringify(plans));
+    emitAppEvent('store_updated', STORAGE_KEYS.PLANS);
   }
 
-  // Blocked Dates
   static getBlockedDates(): string[] {
     if (!this.isClient()) return [];
     try {
@@ -320,9 +334,9 @@ export class AppStore {
   static setBlockedDates(dates: string[]): void {
     if (!this.isClient()) return;
     localStorage.setItem(STORAGE_KEYS.BLOCKED_DATES, JSON.stringify(dates));
+    emitAppEvent('store_updated', STORAGE_KEYS.BLOCKED_DATES);
   }
 
-  // Background release of expired holds (older than 30 minutes without payment proof)
   static releaseExpiredHolds(): number {
     if (!this.isClient()) return 0;
     const bookings = this.getBookings();
@@ -344,17 +358,16 @@ export class AppStore {
 
     if (count > 0) {
       localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(bookings));
+      emitAppEvent('store_updated', STORAGE_KEYS.BOOKINGS);
     }
     return count;
   }
 
-  // Customer Authentication & Email Connector
   static getUsers(): CustomerUser[] {
     if (!this.isClient()) return [];
     try {
       const data = localStorage.getItem(STORAGE_KEYS.USERS);
       let list: CustomerUser[] = data ? JSON.parse(data) : [];
-      // Clean legacy demo users
       const filtered = list.filter(
         (u) => u && u.id !== 'cust-1' && u.id !== 'cust-2' && !u.id.startsWith('cust-demo-')
       );
@@ -371,6 +384,7 @@ export class AppStore {
   static saveUsers(users: CustomerUser[]): void {
     if (!this.isClient()) return;
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+    emitAppEvent('store_updated', STORAGE_KEYS.USERS);
   }
 
   static getCurrentUser(): CustomerUser | null {
@@ -396,7 +410,7 @@ export class AppStore {
     } else {
       localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
     }
-    window.dispatchEvent(new CustomEvent('auth_change', { detail: user }));
+    emitAppEvent('auth_change', user);
   }
 
   static findUserByEmail(email: string): CustomerUser | undefined {
@@ -425,7 +439,6 @@ export class AppStore {
     const users = this.getUsers();
     const existing = users.find((u) => normalizeEmail(u.email) === cleanEmail);
     if (existing) {
-      // Update existing
       existing.name = userData.name.trim();
       if (cleanPhone) existing.phone = cleanPhone;
       if (userData.preferred_area) existing.preferred_area = userData.preferred_area;
@@ -475,16 +488,15 @@ export class AppStore {
     localStorage.removeItem(STORAGE_KEYS.PAYMENTS);
     localStorage.removeItem(STORAGE_KEYS.USERS);
     localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
-    window.dispatchEvent(new CustomEvent('auth_change', { detail: null }));
-    window.dispatchEvent(new CustomEvent('session_timer_updated', { detail: null }));
-    window.dispatchEvent(new CustomEvent('client_data_cleared', { detail: true }));
+    emitAppEvent('auth_change', null);
+    emitAppEvent('session_timer_updated', null);
+    emitAppEvent('client_data_cleared', true);
   }
 
   static logout(): void {
     this.setCurrentUser(null);
   }
 
-  // Gamer Profiles Management (Lumen-style multi-profile system)
   static getProfiles(targetUser?: CustomerUser | null): GamerProfile[] {
     const user = targetUser || this.getCurrentUser();
     if (!user) return [];
@@ -493,7 +505,6 @@ export class AppStore {
       return user.profiles;
     }
 
-    // Default profile for this user account
     const defaults: GamerProfile[] = [
       {
         id: `prof-${user.id}-primary`,
@@ -531,10 +542,8 @@ export class AppStore {
     if (matched) {
       user.active_profile_id = matched.id;
       this.updateUserRecord(user);
-      if (this.isClient()) {
-        window.dispatchEvent(new CustomEvent('profile_change', { detail: matched }));
-        window.dispatchEvent(new CustomEvent('auth_change', { detail: user }));
-      }
+      emitAppEvent('profile_change', matched);
+      emitAppEvent('auth_change', user);
     }
   }
 
@@ -547,17 +556,15 @@ export class AppStore {
       id: `prof-${Date.now()}`,
       name: name.trim(),
       avatarColor: isKids ? 'kids' : avatarColor,
-      isKids: isKids,
+      isKids,
       isPrimary: false,
       created_at: new Date().toISOString(),
     };
 
     user.profiles = [...profiles, newProfile];
     this.updateUserRecord(user);
-    if (this.isClient()) {
-      window.dispatchEvent(new CustomEvent('profile_change', { detail: newProfile }));
-      window.dispatchEvent(new CustomEvent('auth_change', { detail: user }));
-    }
+    emitAppEvent('profile_change', newProfile);
+    emitAppEvent('auth_change', user);
     return newProfile;
   }
 
@@ -574,10 +581,8 @@ export class AppStore {
     user.profiles = [...profiles];
     this.updateUserRecord(user);
 
-    if (this.isClient()) {
-      window.dispatchEvent(new CustomEvent('profile_change', { detail: updated }));
-      window.dispatchEvent(new CustomEvent('auth_change', { detail: user }));
-    }
+    emitAppEvent('profile_change', updated);
+    emitAppEvent('auth_change', user);
     return updated;
   }
 
@@ -588,7 +593,7 @@ export class AppStore {
     const profiles = this.getProfiles(user);
     const toDelete = profiles.find((p) => p.id === profileId);
     if (!toDelete || toDelete.isPrimary) {
-      return false; // Can't delete primary profile
+      return false;
     }
 
     user.profiles = profiles.filter((p) => p.id !== profileId);
@@ -597,10 +602,8 @@ export class AppStore {
     }
     this.updateUserRecord(user);
 
-    if (this.isClient()) {
-      window.dispatchEvent(new CustomEvent('profile_change', { detail: this.getActiveProfile(user) }));
-      window.dispatchEvent(new CustomEvent('auth_change', { detail: user }));
-    }
+    emitAppEvent('profile_change', this.getActiveProfile(user));
+    emitAppEvent('auth_change', user);
     return true;
   }
 

@@ -1,32 +1,28 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Gamepad2,
-  Calendar as CalendarIcon,
-  Clock,
   Sparkles,
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
   MapPin,
   Upload,
-  Shield,
   FileCheck,
   AlertCircle,
   Plus,
   Minus,
   Navigation,
   Crown,
-  Phone,
-  User,
+  Mail,
 } from 'lucide-react';
-import { Addon, Booking, Game, Plan, PlanTier, GpsLocation, CustomerUser } from '../../lib/types';
-import { AppStore, generateBookingCode } from '../../lib/store';
+import { Addon, Booking, Game, Plan, GpsLocation } from '../../lib/types';
+import { AppStore, generateBookingCode, generateClientId } from '../../lib/store';
 import {
-  INITIAL_PLANS,
   INITIAL_GAMES,
   INITIAL_ADDONS,
   KOLHAPUR_AREAS,
@@ -34,107 +30,117 @@ import {
 } from '../../lib/kolhapur-data';
 import { calculatePrice } from '../../lib/pricing';
 import { calculateDaySlots, calculateMonthOverview, DaySlot } from '../../lib/availability';
+import {
+  useBlockedDates,
+  useCurrentUser,
+  useHydrated,
+  useNow,
+  useStoreBookings,
+  useStoreConsoles,
+  useStoreGames,
+  useStoreSettings,
+} from '../../lib/use-store';
 import MonthCalendar from '../../components/calendar/month-calendar';
 import SlotPicker from '../../components/calendar/slot-picker';
 
 function BookingWizardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const hydrated = useHydrated();
+  const currentUser = useCurrentUser();
+  const existingBookings = useStoreBookings();
+  const consoles = useStoreConsoles();
+  const blockedDates = useBlockedDates();
+  const settings = useStoreSettings();
+  const storeGames = useStoreGames();
+  const nowMs = useNow(60_000);
 
-  // Wizard Step (1 to 6)
+  const hourlyRate = hydrated ? settings.price_per_hour_inr : DEFAULT_SETTINGS.price_per_hour_inr;
+  const controllerFeePerUnit = hydrated
+    ? settings.extra_controller_fee_inr
+    : DEFAULT_SETTINGS.extra_controller_fee_inr;
+  const depositAmount = hydrated ? settings.default_deposit_inr : DEFAULT_SETTINGS.default_deposit_inr;
+  const bufferMinutes = hydrated ? settings.buffer_minutes : DEFAULT_SETTINGS.buffer_minutes;
+  const startHour = hydrated ? settings.opening_hours_start : DEFAULT_SETTINGS.opening_hours_start;
+  const endHour = hydrated ? settings.opening_hours_end : DEFAULT_SETTINGS.opening_hours_end;
+
   const [currentStep, setCurrentStep] = useState<number>(1);
 
-  // Step 1: Hours Selection (Base 3 hours, ₹200/hr)
-  const [selectedHours, setSelectedHours] = useState<number>(3);
+  const [selectedHours, setSelectedHours] = useState<number>(() => {
+    const hoursParam = searchParams.get('hours');
+    if (hoursParam && !isNaN(Number(hoursParam))) {
+      return Math.min(72, Math.max(3, Number(hoursParam)));
+    }
+    return 3;
+  });
 
-  // Step 2: Date & Slot
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const d = new Date();
-    d.setDate(d.getDate() + 1); // default tomorrow
+    const dayParam = searchParams.get('day');
+    if (dayParam === 'today') {
+      return d;
+    }
+    d.setDate(d.getDate() + 1);
     return d;
   });
-  const [selectedSlot, setSelectedSlot] = useState<DaySlot | null>(null);
 
-  // Step 3: Games (up to 3)
-  const [selectedGameIds, setSelectedGameIds] = useState<string[]>([
-    'game-ghost-tsushima',
-    'game-ea-fc',
-  ]);
+  const [selectedSlotOverride, setSelectedSlotOverride] = useState<DaySlot | null>(null);
 
-  // Step 4: Add-ons (Controller ₹100, HDMI Free)
-  const [controllerQty, setControllerQty] = useState<number>(0);
+  const [selectedGameIds, setSelectedGameIds] = useState<string[]>(() => {
+    const gameParam = searchParams.get('game');
+    const defaults = ['game-ghost-tsushima', 'game-ea-fc'];
+    if (gameParam && INITIAL_GAMES.some((g) => g.id === gameParam)) {
+      return Array.from(new Set([...defaults, gameParam])).slice(0, 3);
+    }
+    return defaults;
+  });
+
+  const [controllerQty, setControllerQty] = useState<number>(() => {
+    const ctrlParam = searchParams.get('controllers');
+    if (ctrlParam && !isNaN(Number(ctrlParam))) {
+      return Math.min(3, Math.max(0, Number(ctrlParam)));
+    }
+    return 0;
+  });
   const [hdmiCable, setHdmiCable] = useState<boolean>(false);
 
-  // Customer Auth
-  const [currentUser, setCurrentUser] = useState<CustomerUser | null>(null);
+  // Nullable user-edit overrides: automatically inherit authenticated user profile until edited
+  const [nameOverride, setNameOverride] = useState<string | null>(null);
+  const [emailOverride, setEmailOverride] = useState<string | null>(null);
+  const [phoneOverride, setPhoneOverride] = useState<string | null>(null);
+  const [areaOverride, setAreaOverride] = useState<string | null>(null);
+  const [addressOverride, setAddressOverride] = useState<string | null>(null);
+  const [pincodeOverride, setPincodeOverride] = useState<string | null>(null);
 
-  // Step 5: Customer Details, Delivery & GPS
-  const [fullName, setFullName] = useState<string>('');
-  const [email, setEmail] = useState<string>('');
-  const [phone, setPhone] = useState<string>('');
-  const [deliveryArea, setDeliveryArea] = useState<string>('Rajarampuri');
-  const [address, setAddress] = useState<string>('');
-  const [pincode, setPincode] = useState<string>('416008');
+  const fullName = nameOverride ?? currentUser?.name ?? '';
+  const email = emailOverride ?? currentUser?.email ?? '';
+  const phone = phoneOverride ?? currentUser?.phone ?? '';
+  const deliveryArea = areaOverride ?? currentUser?.preferred_area ?? 'Rajarampuri';
+  const address = addressOverride ?? currentUser?.address ?? '';
+  const areaObj = KOLHAPUR_AREAS.find((a) => a.name === deliveryArea);
+  const pincode = pincodeOverride ?? areaObj?.pincode ?? '416008';
+
   const [idFilePreview, setIdFilePreview] = useState<string>('');
   const [gpsLocation, setGpsLocation] = useState<GpsLocation | null>(null);
   const [gpsLoading, setGpsLoading] = useState<boolean>(false);
   const [gpsError, setGpsError] = useState<string>('');
-
-  // Step 6: Terms
   const [acceptedTerms, setAcceptedTerms] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  // Load authenticated customer session
-  useEffect(() => {
-    const user = AppStore.getCurrentUser();
-    setCurrentUser(user);
-    if (user) {
-      setFullName(user.name);
-      if (user.email) setEmail(user.email);
-      if (user.phone) setPhone(user.phone);
-      if (user.preferred_area) setDeliveryArea(user.preferred_area);
-      if (user.address) setAddress(user.address);
-    }
-  }, []);
+  const gamesCatalog = (hydrated ? storeGames : INITIAL_GAMES).filter((g) => g.is_available);
 
-  // Handle URL query parameters
-  useEffect(() => {
-    const hoursParam = searchParams.get('hours');
-    if (hoursParam && !isNaN(Number(hoursParam))) {
-      setSelectedHours(Math.max(3, Number(hoursParam)));
-    }
-    const gameParam = searchParams.get('game');
-    if (gameParam && INITIAL_GAMES.some((g) => g.id === gameParam)) {
-      setSelectedGameIds((prev) => Array.from(new Set([...prev, gameParam])).slice(0, 3));
-    }
-  }, [searchParams]);
-
-  // Auto-sync pincode when area changes
-  useEffect(() => {
-    const area = KOLHAPUR_AREAS.find((a) => a.name === deliveryArea);
-    if (area) {
-      setPincode(area.pincode);
-    }
-  }, [deliveryArea]);
-
-  // Active Plan representation for availability engine
   const activePlan: Plan = useMemo(
     () => ({
       id: `hours-${selectedHours}`,
       tier: 'standard',
       hours: selectedHours,
-      price_inr: selectedHours * 200,
+      price_inr: selectedHours * hourlyRate,
       is_active: true,
       tagline: `${selectedHours} Hours Session`,
     }),
-    [selectedHours]
+    [selectedHours, hourlyRate]
   );
-
-  // Availability engine checks
-  const existingBookings = useMemo(() => AppStore.getBookings(), []);
-  const consoles = useMemo(() => AppStore.getConsoles(), []);
-  const blockedDates = useMemo(() => AppStore.getBlockedDates(), []);
 
   const monthOverview = useMemo(() => {
     return calculateMonthOverview(
@@ -143,9 +149,26 @@ function BookingWizardContent() {
       activePlan,
       existingBookings,
       consoles,
-      blockedDates
+      blockedDates,
+      [],
+      new Date(nowMs),
+      bufferMinutes,
+      startHour,
+      endHour,
+      settings.max_advance_days
     );
-  }, [selectedDate, activePlan, existingBookings, consoles, blockedDates]);
+  }, [
+    selectedDate,
+    activePlan,
+    existingBookings,
+    consoles,
+    blockedDates,
+    nowMs,
+    bufferMinutes,
+    startHour,
+    endHour,
+    settings.max_advance_days,
+  ]);
 
   const daySlots = useMemo(() => {
     return calculateDaySlots(
@@ -153,13 +176,36 @@ function BookingWizardContent() {
       activePlan,
       existingBookings,
       consoles,
-      60,
-      10,
-      20
+      bufferMinutes,
+      startHour,
+      endHour,
+      new Date(nowMs),
+      blockedDates
     );
-  }, [selectedDate, activePlan, existingBookings, consoles]);
+  }, [
+    selectedDate,
+    activePlan,
+    existingBookings,
+    consoles,
+    bufferMinutes,
+    startHour,
+    endHour,
+    nowMs,
+    blockedDates,
+  ]);
 
-  // Selected add-ons format
+  // Pre-select ?hour= query parameter if valid and no manual override yet
+  const selectedSlot = useMemo(() => {
+    if (selectedSlotOverride) return selectedSlotOverride;
+    const hourParam = searchParams.get('hour');
+    if (hourParam && !isNaN(Number(hourParam))) {
+      const targetHour = Number(hourParam);
+      const matched = daySlots.find((s) => s.hour24 === targetHour && s.isAvailable);
+      if (matched) return matched;
+    }
+    return null;
+  }, [selectedSlotOverride, searchParams, daySlots]);
+
   const activeAddons = useMemo(() => {
     const list: { addon: Addon; qty: number }[] = [];
     if (controllerQty > 0) {
@@ -173,19 +219,27 @@ function BookingWizardContent() {
     return list;
   }, [controllerQty, hdmiCable]);
 
-  // Pricing calculation
   const priceDetails = useMemo(() => {
     return calculatePrice({
       hours: selectedHours,
+      hourlyRate,
+      extraControllerFee: controllerFeePerUnit,
       selectedAddons: activeAddons,
       deliveryAreaName: deliveryArea,
       isPeakDate: false,
-      depositMode: DEFAULT_SETTINGS.deposit_mode,
-      depositAmount: DEFAULT_SETTINGS.default_deposit_inr, // ₹1,000
+      depositMode: settings.deposit_mode,
+      depositAmount,
     });
-  }, [selectedHours, activeAddons, deliveryArea]);
+  }, [
+    selectedHours,
+    hourlyRate,
+    controllerFeePerUnit,
+    activeAddons,
+    deliveryArea,
+    settings.deposit_mode,
+    depositAmount,
+  ]);
 
-  // GPS Location detector
   const handleDetectLocation = () => {
     setGpsError('');
     if (!navigator.geolocation) {
@@ -201,19 +255,16 @@ function BookingWizardContent() {
         const accuracy = Math.round(position.coords.accuracy);
         const mapUrl = `https://maps.google.com/?q=${lat},${lng}`;
 
-        const locationData: GpsLocation = {
+        setGpsLocation({
           latitude: lat,
           longitude: lng,
           accuracy_meters: accuracy,
           maps_url: mapUrl,
-        };
-
-        setGpsLocation(locationData);
+        });
         setGpsLoading(false);
 
-        // Prepend coordinates to address field if empty or append note
         if (!address.trim()) {
-          setAddress(`GPS Pin (${lat.toFixed(5)}, ${lng.toFixed(5)}) - Landmark / Flat No: `);
+          setAddressOverride(`GPS Pin (${lat.toFixed(5)}, ${lng.toFixed(5)}) - Landmark / Flat No: `);
         }
       },
       (err) => {
@@ -224,7 +275,6 @@ function BookingWizardContent() {
     );
   };
 
-  // Handle ID document file upload
   const handleIdUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -236,7 +286,6 @@ function BookingWizardContent() {
     }
   };
 
-  // Game selection toggle
   const toggleGame = (game: Game) => {
     setErrorMsg('');
     if (selectedGameIds.includes(game.id)) {
@@ -250,7 +299,6 @@ function BookingWizardContent() {
     }
   };
 
-  // Step validation
   const validateStep = (step: number): boolean => {
     setErrorMsg('');
     if (step === 1) {
@@ -259,15 +307,19 @@ function BookingWizardContent() {
         return false;
       }
       if (!currentUser) {
-        setErrorMsg('Please connect your mobile number before proceeding to book a console.');
-        router.push(`/login?redirect=/book?hours=${selectedHours}`);
+        setErrorMsg('Please sign in with your email before proceeding to reserve a PS5 slot.');
+        router.push(
+          `/login?redirect=${encodeURIComponent(
+            `/book?hours=${selectedHours}&controllers=${controllerQty}`
+          )}`
+        );
         return false;
       }
       return true;
     }
     if (step === 2) {
-      if (!selectedSlot) {
-        setErrorMsg('Please choose an available start time slot on the calendar.');
+      if (!selectedSlot || !selectedSlot.isAvailable) {
+        setErrorMsg('Please choose an available delivery start time slot on the calendar.');
         return false;
       }
       return true;
@@ -288,7 +340,7 @@ function BookingWizardContent() {
         setErrorMsg('Please enter a valid email address.');
         return false;
       }
-      if (!phone.trim() || phone.trim().length < 10) {
+      if (!phone.trim() || phone.replace(/\D/g, '').length < 10) {
         setErrorMsg('Please enter a valid 10-digit WhatsApp/mobile number.');
         return false;
       }
@@ -324,21 +376,20 @@ function BookingWizardContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Final submission: create pending booking & redirect to pay
   const handleFinalSubmit = () => {
     if (!validateStep(6)) return;
     setIsSubmitting(true);
 
     try {
       const bookingCode = generateBookingCode();
-      const chosenGames = INITIAL_GAMES.filter((g) => selectedGameIds.includes(g.id));
+      const chosenGames = gamesCatalog.filter((g) => selectedGameIds.includes(g.id));
 
       const newBooking: Booking = {
-        id: `b-${Date.now()}`,
+        id: generateClientId('b'),
         code: bookingCode,
-        customer_id: currentUser ? currentUser.id : `cust-${Date.now()}`,
+        customer_id: currentUser ? currentUser.id : generateClientId('cust'),
         customer_name: fullName.trim(),
-        customer_email: email.trim() || (currentUser ? currentUser.email : undefined),
+        customer_email: email.trim() || currentUser?.email,
         customer_phone: phone.trim(),
         console_id: selectedSlot?.assignedConsoleId || 'console-1',
         plan_name: `${selectedHours} Hours Session`,
@@ -346,21 +397,25 @@ function BookingWizardContent() {
         plan_hours: selectedHours,
         start_at: selectedSlot!.startDate.toISOString(),
         end_at: selectedSlot!.endDate.toISOString(),
-        hold_start: new Date(selectedSlot!.startDate.getTime() - 60 * 60000).toISOString(),
-        hold_end: new Date(selectedSlot!.endDate.getTime() + 60 * 60000).toISOString(),
+        hold_start: new Date(
+          selectedSlot!.startDate.getTime() - bufferMinutes * 60000
+        ).toISOString(),
+        hold_end: new Date(
+          selectedSlot!.endDate.getTime() + bufferMinutes * 60000
+        ).toISOString(),
         delivery_area: deliveryArea,
         address: address.trim(),
-        pincode: pincode,
+        pincode,
         gps_location: gpsLocation || undefined,
         status: 'pending_payment',
         base_price_inr: priceDetails.basePrice,
         peak_surcharge_inr: priceDetails.peakSurcharge,
         addons_price_inr: priceDetails.addonsTotal,
-        delivery_fee_inr: 0, // Free delivery
+        delivery_fee_inr: 0,
         total_inr: priceDetails.rentalTotal,
-        deposit_inr: priceDetails.depositAmount, // ₹1,000
-        advance_inr: priceDetails.tokenAdvance, // ₹100 advance token
-        balance_due_inr: priceDetails.dueAtHandover, // remaining balance due at doorstep delivery
+        deposit_inr: priceDetails.depositAmount,
+        advance_inr: priceDetails.tokenAdvance,
+        balance_due_inr: priceDetails.dueAtHandover,
         terms_version_id: 'v1',
         terms_accepted_at: new Date().toISOString(),
         created_at: new Date().toISOString(),
@@ -369,15 +424,14 @@ function BookingWizardContent() {
           addon_id: item.addon.id,
           name: item.addon.name,
           qty: item.qty,
-          price_inr: (item.addon.id.includes('controller') ? 100 : item.addon.price_inr) * item.qty,
+          price_inr:
+            (item.addon.id.includes('controller') ? controllerFeePerUnit : item.addon.price_inr) *
+            item.qty,
         })),
         id_document_path: idFilePreview,
       };
 
-      // Save to AppStore
       AppStore.saveBooking(newBooking);
-
-      // Redirect to payment instructions page
       router.push(`/book/pay/${bookingCode}`);
     } catch (err) {
       console.error(err);
@@ -395,9 +449,13 @@ function BookingWizardContent() {
     'Summary',
   ];
 
+  const loginRedirectHref = `/login?redirect=${encodeURIComponent(
+    `/book?hours=${selectedHours}&controllers=${controllerQty}`
+  )}`;
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Stepper Progress Bar */}
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28 md:pb-12">
+      {/* Stepper */}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-3">
           {stepsLabels.map((label, idx) => {
@@ -406,19 +464,21 @@ function BookingWizardContent() {
             const isCurrent = currentStep === stepNum;
 
             return (
-              <div
+              <button
                 key={label}
-                className="flex flex-col items-center flex-1 cursor-pointer"
+                type="button"
+                disabled={stepNum >= currentStep}
                 onClick={() => {
                   if (stepNum < currentStep) setCurrentStep(stepNum);
                 }}
+                className="flex flex-col items-center flex-1 disabled:cursor-default"
               >
                 <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-mono font-bold transition-all ${
                     isCompleted
-                      ? 'bg-[#2EE59D] text-[#07090F]'
+                      ? 'bg-[#2EE59D] text-[#06070B]'
                       : isCurrent
-                      ? 'bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#07090F] shadow-lg shadow-[#FFB020]/30 ring-2 ring-white font-black'
+                      ? 'bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#06070B] shadow-lg ring-2 ring-white font-black'
                       : 'bg-white/5 border border-white/10 text-gray-500'
                   }`}
                 >
@@ -426,17 +486,16 @@ function BookingWizardContent() {
                 </div>
                 <span
                   className={`text-[10px] sm:text-xs mt-1 font-medium hidden sm:block ${
-                    isCurrent ? 'text-white font-bold' : 'text-gray-400'
+                    isCurrent ? 'text-white font-bold' : 'text-[#8E97AD]'
                   }`}
                 >
                   {label}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
 
-        {/* Progress Bar */}
         <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
           <div
             className="bg-gradient-to-r from-[#FFB020] to-[#22E5FF] h-full transition-all duration-300"
@@ -445,47 +504,48 @@ function BookingWizardContent() {
         </div>
       </div>
 
-      {/* Customer Mobile Login Prompt Banner */}
-      {!currentUser ? (
-        <div className="glass-panel p-5 sm:p-6 mb-6 border-[#22E5FF]/40 bg-gradient-to-r from-[#2F6BFF]/15 via-[#22E5FF]/10 to-transparent flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+      {/* Customer Account Banner */}
+      {hydrated && !currentUser ? (
+        <div className="glass-panel p-5 sm:p-6 mb-6 border-[#22E5FF]/40 bg-gradient-to-r from-[#2F6BFF]/15 via-[#22E5FF]/10 to-transparent flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div className="w-11 h-11 rounded-xl bg-[#22E5FF]/20 text-[#22E5FF] flex items-center justify-center shrink-0">
-              <Phone className="w-6 h-6" />
+              <Mail className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#22E5FF] px-2 py-0.5 rounded bg-[#22E5FF]/15 border border-[#22E5FF]/30">
-                  Mobile Login Required
-                </span>
-              </div>
-              <h3 className="text-sm sm:text-base font-extrabold text-white">
-                Connect your mobile number to reserve your PS5 console
+              <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#22E5FF] px-2 py-0.5 rounded bg-[#22E5FF]/15 border border-[#22E5FF]/30">
+                Email Login Required
+              </span>
+              <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5">
+                Sign in with your email to reserve your PS5 console
               </h3>
-              <p className="text-xs text-gray-300 mt-0.5">
-                Existing customers log in with OTP; new customers get instant sign-up with free Kolhapur doorstep delivery.
+              <p className="text-xs text-[#BAC3D6] mt-0.5">
+                Existing customers sign in instantly; new customers take 15 seconds to register.
               </p>
             </div>
           </div>
           <Link
-            href={`/login?redirect=/book?hours=${selectedHours}`}
-            className="w-full sm:w-auto px-6 py-3 rounded-xl text-xs font-black text-[#07090F] bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] shadow-lg shadow-[#2EE59D]/25 hover:scale-[1.02] transition-transform text-center shrink-0 flex items-center justify-center gap-2"
+            href={loginRedirectHref}
+            className="w-full sm:w-auto px-6 py-3 rounded-xl text-xs font-black text-[#06070B] bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] shadow-lg hover:scale-[1.02] transition-transform text-center shrink-0 flex items-center justify-center gap-2"
           >
-            Connect Mobile & Login <ArrowRight className="w-4 h-4" />
+            Sign In with Email <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
-      ) : (
-        <div className="glass-panel px-5 py-3 mb-6 border-[#2EE59D]/30 bg-[#2EE59D]/5 flex items-center justify-between text-xs">
+      ) : hydrated && currentUser ? (
+        <div className="glass-panel px-5 py-3 mb-6 border-[#2EE59D]/30 bg-[#2EE59D]/5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-white">
             <span className="w-2 h-2 rounded-full bg-[#2EE59D] animate-pulse" />
-            <span>Connected Mobile: <strong className="text-[#2EE59D]">{currentUser.name}</strong> (+91 {currentUser.phone})</span>
+            <span>
+              Signed in as <strong className="text-[#2EE59D]">{currentUser.name}</strong> (
+              <span className="font-mono">{currentUser.email}</span>
+              {currentUser.phone ? ` • +91 ${currentUser.phone}` : ''})
+            </span>
           </div>
           <Link href="/account" className="text-[11px] text-[#22E5FF] hover:underline">
-            View My Profile →
+            My Bookings →
           </Link>
         </div>
-      )}
+      ) : null}
 
-      {/* Error Alert Box */}
       {errorMsg && (
         <div className="mb-6 p-4 rounded-xl bg-red-950/40 border border-[#FF4D6A]/50 text-[#FF4D6A] text-xs font-semibold flex items-center gap-2 shadow-lg">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -493,20 +553,20 @@ function BookingWizardContent() {
         </div>
       )}
 
-      {/* ================= STEP 1: SELECT HOURS ================= */}
+      {/* STEP 1 */}
       {currentStep === 1 && (
         <div className="space-y-6">
           <div className="text-center max-w-xl mx-auto mb-6">
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
               Step 1: Choose Rental Hours
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              Flat ₹200 per hour. Base rental is 3 hours (₹600). Includes free delivery and full PS Plus game catalogue.
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8E97AD] mt-1">
+              Flat ₹{hourlyRate}/hour. Base rental is 3 hours (₹{hourlyRate * 3}). Includes free
+              delivery and full PS Plus game catalogue.
             </p>
           </div>
 
           <div className="glass-panel p-6 sm:p-8 border-[#FFB020]/40 max-w-2xl mx-auto">
-            {/* Hour presets */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
               {[3, 4, 6, 8, 12, 24].map((h) => {
                 const isSelected = selectedHours === h;
@@ -514,84 +574,97 @@ function BookingWizardContent() {
                   <button
                     key={h}
                     type="button"
-                    onClick={() => setSelectedHours(h)}
+                    onClick={() => {
+                      setSelectedHours(h);
+                      setSelectedSlotOverride(null);
+                    }}
                     className={`p-4 rounded-xl text-center border transition-all flex flex-col items-center justify-center ${
                       isSelected
-                        ? 'bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#07090F] font-black border-transparent shadow-lg scale-105'
-                        : 'bg-white/5 hover:bg-white/10 text-white border-white/10'
+                        ? 'bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#06070B] font-black border-transparent shadow-lg scale-[1.03]'
+                        : 'bg-white/[0.04] hover:bg-white/10 text-white border-white/10'
                     }`}
                   >
                     <span className="text-base font-extrabold">{h} Hours</span>
-                    <span className="text-xs opacity-90 mt-0.5">₹{h * 200}</span>
+                    <span className="font-mono text-xs opacity-90 mt-0.5">
+                      ₹{(h * hourlyRate).toLocaleString('en-IN')}
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Custom Hours Stepper */}
-            <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
               <div>
-                <span className="text-xs text-gray-400 block">Or Customize Hours:</span>
-                <span className="text-xl font-black text-white">{selectedHours} Hours</span>
-                <span className="text-xs text-[#22E5FF] block">
-                  Total Rental: ₹{selectedHours * 200} (@ ₹200/hr)
+                <span className="text-xs text-[#8E97AD] block">Customize Hours:</span>
+                <span className="text-xl font-extrabold text-white">{selectedHours} Hours</span>
+                <span className="font-mono text-xs text-[#22E5FF] block">
+                  Total Rental: ₹{(selectedHours * hourlyRate).toLocaleString('en-IN')} (@ ₹
+                  {hourlyRate}/hr)
                 </span>
               </div>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setSelectedHours((h) => Math.max(3, h - 1))}
-                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-lg flex items-center justify-center"
-                  title="Decrease hours"
+                  aria-label="Decrease hours"
+                  onClick={() => {
+                    setSelectedHours((h) => Math.max(3, h - 1));
+                    setSelectedSlotOverride(null);
+                  }}
+                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center"
                 >
                   <Minus className="w-5 h-5" />
                 </button>
-                <span className="font-black text-white text-xl w-8 text-center">
+                <span className="font-mono font-black text-white text-xl w-8 text-center">
                   {selectedHours}
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSelectedHours((h) => Math.min(72, h + 1))}
-                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-lg flex items-center justify-center"
-                  title="Increase hours"
+                  aria-label="Increase hours"
+                  onClick={() => {
+                    setSelectedHours((h) => Math.min(72, h + 1));
+                    setSelectedSlotOverride(null);
+                  }}
+                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center"
                 >
                   <Plus className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            {/* Features summary */}
-            <div className="mt-6 pt-6 border-t border-white/10 space-y-2 text-xs text-gray-300">
+            <div className="mt-6 pt-6 border-t border-white/10 space-y-2 text-xs text-[#BAC3D6]">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#2EE59D]" />
-                <span>1 DualSense Wireless Controller included free</span>
+                <span>1 Wireless Controller included free</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#2EE59D]" />
-                <span>Choose any 3 games (including top PS Plus Extra/Deluxe blockbusters)</span>
+                <span>Choose any 3 pre-installed PS Plus Extra or disc games</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#2EE59D]" />
-                <span>100% FREE doorstep delivery across all of Kolhapur</span>
+                <span>100% FREE doorstep delivery &amp; setup across Kolhapur</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#2EE59D]" />
-                <span>Refundable security deposit: <strong>₹1,000 only</strong></span>
+                <span>
+                  Refundable security deposit:{' '}
+                  <strong>₹{depositAmount.toLocaleString('en-IN')} only</strong>
+                </span>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ================= STEP 2: DATE & TIME ================= */}
+      {/* STEP 2 */}
       {currentStep === 2 && (
         <div className="space-y-6">
           <div className="text-center max-w-xl mx-auto mb-6">
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
-              Step 2: Choose Delivery Date & Slot
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              Select date on the calendar, then choose an available delivery start time.
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
+              Step 2: Choose Delivery Date &amp; Slot
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8E97AD] mt-1">
+              Select a date on the calendar, then pick an available delivery start time.
             </p>
           </div>
 
@@ -601,7 +674,7 @@ function BookingWizardContent() {
                 selectedDate={selectedDate}
                 onSelectDate={(date) => {
                   setSelectedDate(date);
-                  setSelectedSlot(null);
+                  setSelectedSlotOverride(null);
                 }}
                 monthOverview={monthOverview}
               />
@@ -611,117 +684,125 @@ function BookingWizardContent() {
               <SlotPicker
                 slots={daySlots}
                 selectedSlot={selectedSlot}
-                onSelectSlot={setSelectedSlot}
+                onSelectSlot={(slot) => setSelectedSlotOverride(slot)}
                 planHours={selectedHours}
+                startHour={startHour}
+                endHour={endHour}
+                bufferMinutes={bufferMinutes}
               />
             </div>
           </div>
         </div>
       )}
 
-      {/* ================= STEP 3: SELECT GAMES ================= */}
+      {/* STEP 3 */}
       {currentStep === 3 && (
         <div className="space-y-6">
           <div className="text-center max-w-xl mx-auto mb-6">
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
               Step 3: Select Up to 3 Games
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              Currently Selected: <strong className="text-[#FFB020]">{selectedGameIds.length} of 3</strong> • Pre-installed & ready to play!
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8E97AD] mt-1">
+              Selected:{' '}
+              <strong className="font-mono text-[#FFB020]">{selectedGameIds.length} of 3</strong> •
+              Pre-installed &amp; ready to play!
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {INITIAL_GAMES.map((game) => {
+            {gamesCatalog.map((game) => {
               const isSelected = selectedGameIds.includes(game.id);
 
               return (
-                <div
+                <button
                   key={game.id}
+                  type="button"
                   onClick={() => toggleGame(game)}
-                  className={`glass-card p-3 cursor-pointer relative overflow-hidden flex flex-col justify-between transition-all ${
+                  aria-pressed={isSelected}
+                  className={`glass-card p-3 text-left cursor-pointer relative overflow-hidden flex flex-col justify-between transition-all ${
                     isSelected
                       ? 'border-[#FFB020] ring-2 ring-[#FFB020]/50 bg-[#FFB020]/10 scale-[1.01]'
-                      : 'hover:border-white/20'
+                      : 'hover:border-white/25'
                   }`}
                 >
-                  <div className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-black/40 mb-2">
-                    <img
+                  <div className="relative aspect-[3/4] w-full rounded-xl overflow-hidden bg-black/40 mb-2">
+                    <Image
                       src={game.cover_url}
                       alt={game.title}
-                      className="w-full h-full object-cover"
+                      fill
+                      sizes="(max-width: 640px) 45vw, 22vw"
+                      className="object-cover"
                     />
                     {game.is_ps_plus && (
                       <div className="absolute top-2 left-2">
-                        <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-[#FFB020] text-[#07090F] flex items-center gap-0.5">
+                        <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-[#FFB020] text-[#06070B] flex items-center gap-0.5">
                           <Crown className="w-2.5 h-2.5" /> PS Plus
                         </span>
                       </div>
                     )}
                     {isSelected && (
-                      <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#2EE59D] text-[#07090F] flex items-center justify-center font-black text-xs shadow-md">
+                      <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#2EE59D] text-[#06070B] flex items-center justify-center font-black text-xs shadow-md">
                         ✓
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-bold text-white line-clamp-1">
-                      {game.title}
-                    </h4>
-                    <p className="text-[10px] text-gray-400 mt-0.5">{game.genres[0]}</p>
+                    <h4 className="text-xs font-bold text-white line-clamp-1">{game.title}</h4>
+                    <p className="text-[10px] text-[#8E97AD] mt-0.5">{game.genres[0]}</p>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
       )}
 
-      {/* ================= STEP 4: CONTROLLERS & ADDONS ================= */}
+      {/* STEP 4 */}
       {currentStep === 4 && (
         <div className="space-y-6">
           <div className="text-center max-w-xl mx-auto mb-6">
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
-              Step 4: Extra DualSense Controllers
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              1 controller is included free. Add extra controllers for ₹100 each to play 2-4 player multiplayer.
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
+              Step 4: Extra Controllers &amp; Cables
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8E97AD] mt-1">
+              1 controller is included free. Add extra controllers for ₹{controllerFeePerUnit} each
+              for 2–4 player multiplayer.
             </p>
           </div>
 
           <div className="space-y-4 max-w-2xl mx-auto">
-            {/* Extra Controllers Box */}
-            <div className="glass-panel p-6 flex items-center justify-between border-[#FFB020]/30">
+            <div className="glass-panel p-6 flex items-center justify-between gap-4 border-[#FFB020]/30">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-[#FFB020]/15 border border-[#FFB020]/30 flex items-center justify-center text-[#FFB020]">
+                <div className="w-12 h-12 rounded-xl bg-[#FFB020]/15 border border-[#FFB020]/30 flex items-center justify-center text-[#FFB020] shrink-0">
                   <Gamepad2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <h4 className="text-base font-bold text-white">Extra DualSense Controller</h4>
-                  <p className="text-xs text-gray-400 max-w-md">
-                    Original Sony DualSense wireless controller for FIFA, Tekken, and Mortal Kombat squad battles.
+                  <h4 className="text-base font-bold text-white">Extra Wireless Controller</h4>
+                  <p className="text-xs text-[#8E97AD] max-w-md">
+                    For EA Sports FC, Tekken 8, and Mortal Kombat squad battles.
                   </p>
-                  <span className="text-xs font-bold text-[#FFB020] mt-1 inline-block">
-                    ₹100 each per session (Max 3 extra)
+                  <span className="font-mono text-xs font-bold text-[#FFB020] mt-1 inline-block">
+                    ₹{controllerFeePerUnit} each per session (Max 3 extra)
                   </span>
                 </div>
               </div>
 
-              {/* Counter */}
-              <div className="flex items-center gap-3 bg-white/5 border border-white/10 p-2 rounded-xl">
+              <div className="flex items-center gap-3 bg-white/5 border border-white/10 p-2 rounded-xl shrink-0">
                 <button
                   type="button"
+                  aria-label="Decrease controllers"
                   onClick={() => setControllerQty((q) => Math.max(0, q - 1))}
                   className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center"
                 >
                   -
                 </button>
-                <span className="font-black text-white text-base w-4 text-center">
+                <span className="font-mono font-black text-white text-base w-4 text-center">
                   {controllerQty}
                 </span>
                 <button
                   type="button"
+                  aria-label="Increase controllers"
                   onClick={() => setControllerQty((q) => Math.min(3, q + 1))}
                   className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center"
                 >
@@ -730,18 +811,17 @@ function BookingWizardContent() {
               </div>
             </div>
 
-            {/* Long HDMI Cable (Free) */}
-            <div className="glass-panel p-6 flex items-center justify-between">
+            <label className="glass-panel p-6 flex items-center justify-between gap-4 cursor-pointer">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-[#2EE59D]">
+                <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-[#2EE59D] shrink-0">
                   <Sparkles className="w-6 h-6" />
                 </div>
                 <div>
                   <h4 className="text-base font-bold text-white">Long 3m 4K Braided HDMI Cable</h4>
-                  <p className="text-xs text-gray-400 max-w-md">
-                    Useful if your sofa or bed is far from the television or power socket.
+                  <p className="text-xs text-[#8E97AD] max-w-md">
+                    Helpful if your sofa or bed is far from the TV or power outlet.
                   </p>
-                  <span className="text-xs font-bold text-[#2EE59D] mt-1 inline-block">
+                  <span className="font-mono text-xs font-bold text-[#2EE59D] mt-1 inline-block">
                     FREE
                   </span>
                 </div>
@@ -753,25 +833,24 @@ function BookingWizardContent() {
                 onChange={(e) => setHdmiCable(e.target.checked)}
                 className="w-6 h-6 rounded accent-[#FFB020] cursor-pointer"
               />
-            </div>
+            </label>
           </div>
         </div>
       )}
 
-      {/* ================= STEP 5: DELIVERY & GPS LOCATION ================= */}
+      {/* STEP 5 */}
       {currentStep === 5 && (
         <div className="space-y-6">
           <div className="text-center max-w-xl mx-auto mb-6">
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
-              Step 5: Delivery Details & GPS Location
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              100% Free doorstep delivery in Kolhapur. Tap &quot;Share Current Location&quot; for instant GPS accuracy.
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
+              Step 5: Delivery Details &amp; GPS Location
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8E97AD] mt-1">
+              100% Free doorstep delivery in Kolhapur. Share your GPS pin for fast arrival.
             </p>
           </div>
 
           <div className="glass-panel p-6 sm:p-8 space-y-5 max-w-2xl mx-auto">
-            {/* GPS Share Location Button */}
             <div className="p-4 rounded-xl bg-gradient-to-r from-[#FFB020]/15 to-[#22E5FF]/15 border border-[#FFB020]/30">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -779,25 +858,26 @@ function BookingWizardContent() {
                     <Navigation className="w-4 h-4 text-[#FFB020]" />
                     Share Your Doorstep Location
                   </h4>
-                  <p className="text-xs text-gray-300 mt-0.5">
-                    Help our technician arrive directly at your home/hostel without wrong turns.
+                  <p className="text-xs text-[#BAC3D6] mt-0.5">
+                    Help our technician reach your flat or hostel without wrong turns.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleDetectLocation}
                   disabled={gpsLoading}
-                  className="px-4 py-2.5 rounded-xl text-xs font-black text-[#07090F] bg-[#FFB020] hover:bg-[#ffbe42] shadow-md flex items-center justify-center gap-1.5 transition-transform hover:scale-105 shrink-0"
+                  className="px-4 py-2.5 rounded-xl text-xs font-black text-[#06070B] bg-[#FFB020] hover:bg-[#ffbe42] shadow-md flex items-center justify-center gap-1.5 transition-transform hover:scale-105 shrink-0"
                 >
                   <MapPin className="w-4 h-4" />
-                  {gpsLoading ? 'Detecting GPS...' : '📍 Share Current Location'}
+                  {gpsLoading ? 'Detecting GPS...' : 'Share Current Location'}
                 </button>
               </div>
 
               {gpsLocation && (
                 <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
                   <span className="text-[#2EE59D] font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-4 h-4" /> GPS Coordinates Attached ({gpsLocation.latitude.toFixed(4)}, {gpsLocation.longitude.toFixed(4)})
+                    <CheckCircle2 className="w-4 h-4" /> GPS Attached ({gpsLocation.latitude.toFixed(4)},{' '}
+                    {gpsLocation.longitude.toFixed(4)})
                   </span>
                   <a
                     href={gpsLocation.maps_url}
@@ -810,17 +890,15 @@ function BookingWizardContent() {
                 </div>
               )}
 
-              {gpsError && (
-                <p className="mt-2 text-xs text-red-400">{gpsError}</p>
-              )}
+              {gpsError && <p className="mt-2 text-xs text-red-400">{gpsError}</p>}
             </div>
 
             {currentUser && (
               <div className="p-3 rounded-xl bg-[#2EE59D]/10 border border-[#2EE59D]/30 flex items-center justify-between text-xs">
                 <span className="text-[#2EE59D] font-bold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Connected Account: {currentUser.name} (✉️ {currentUser.email})
+                  <CheckCircle2 className="w-4 h-4" /> Account: {currentUser.name} ({currentUser.email})
                 </span>
-                <span className="text-[10px] text-gray-400">Pre-filled</span>
+                <span className="text-[10px] text-[#8E97AD]">Pre-filled</span>
               </div>
             )}
 
@@ -833,8 +911,8 @@ function BookingWizardContent() {
                   type="text"
                   placeholder="e.g. Rahul Sharma"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
+                  onChange={(e) => setNameOverride(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#22E5FF]"
                 />
               </div>
 
@@ -846,21 +924,21 @@ function BookingWizardContent() {
                   type="email"
                   placeholder="gamer@gmail.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
+                  onChange={(e) => setEmailOverride(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#22E5FF]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-300 mb-1">
-                  WhatsApp / Mobile Number *
+                  WhatsApp / Mobile *
                 </label>
                 <input
                   type="tel"
                   placeholder="+91 9822114455"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
+                  onChange={(e) => setPhoneOverride(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#22E5FF]"
                 />
               </div>
             </div>
@@ -868,15 +946,18 @@ function BookingWizardContent() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-gray-300 mb-1">
-                  Kolhapur Delivery Neighborhood *
+                  Kolhapur Neighborhood *
                 </label>
                 <select
                   value={deliveryArea}
-                  onChange={(e) => setDeliveryArea(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
+                  onChange={(e) => {
+                    setAreaOverride(e.target.value);
+                    setPincodeOverride(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#22E5FF]"
                 >
                   {KOLHAPUR_AREAS.map((area) => (
-                    <option key={area.name} value={area.name} className="bg-[#07090F]">
+                    <option key={area.name} value={area.name} className="bg-[#06070B]">
                       {area.name}
                     </option>
                   ))}
@@ -884,14 +965,12 @@ function BookingWizardContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-300 mb-1">
-                  Area Pincode
-                </label>
+                <label className="block text-xs font-bold text-gray-300 mb-1">Area Pincode</label>
                 <input
                   type="text"
                   value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
+                  onChange={(e) => setPincodeOverride(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#22E5FF]"
                 />
               </div>
             </div>
@@ -904,32 +983,35 @@ function BookingWizardContent() {
                 rows={2}
                 placeholder="Flat / Room No, Building Name, Near Landmark, Kolhapur"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#FFB020]"
+                onChange={(e) => setAddressOverride(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-[#22E5FF]"
               />
             </div>
 
-            {/* ID Document Upload Box */}
             <div className="pt-3 border-t border-white/10">
               <label className="block text-xs font-bold text-white mb-1">
                 Photo ID Upload (Aadhaar / Licence / College ID) *
               </label>
-              <p className="text-[11px] text-gray-400 mb-3">
-                Used strictly to verify identity upon console delivery. Confidential &amp; purged after return.
+              <p className="text-[11px] text-[#8E97AD] mb-3">
+                Used strictly to verify identity upon console delivery. Confidential &amp; purged
+                after return.
               </p>
 
               {idFilePreview ? (
                 <div className="flex items-center gap-4 p-3 rounded-xl bg-white/5 border border-white/10">
-                  <img
+                  <Image
                     src={idFilePreview}
                     alt="Uploaded ID"
+                    width={64}
+                    height={64}
+                    unoptimized
                     className="w-16 h-16 object-cover rounded-lg border border-white/15"
                   />
                   <div className="flex-1">
                     <p className="text-xs font-bold text-[#2EE59D] flex items-center gap-1">
                       <FileCheck className="w-4 h-4" /> ID Photo Uploaded
                     </p>
-                    <p className="text-[11px] text-gray-400 mt-0.5">Ready for verification</p>
+                    <p className="text-[11px] text-[#8E97AD] mt-0.5">Ready for verification</p>
                   </div>
                   <button
                     type="button"
@@ -945,7 +1027,7 @@ function BookingWizardContent() {
                   <span className="text-xs font-bold text-white">
                     Click to browse or upload ID photo
                   </span>
-                  <span className="text-[10px] text-gray-400 mt-1">PNG, JPG, or PDF</span>
+                  <span className="text-[10px] text-[#8E97AD] mt-1">PNG, JPG, or PDF</span>
                   <input
                     type="file"
                     accept="image/*,.pdf"
@@ -959,62 +1041,62 @@ function BookingWizardContent() {
         </div>
       )}
 
-      {/* ================= STEP 6: SUMMARY & CONFIRMATION ================= */}
+      {/* STEP 6 */}
       {currentStep === 6 && (
         <div className="space-y-6">
           <div className="text-center max-w-xl mx-auto mb-6">
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
-              Step 6: Review & Confirm Booking
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">
-              Verify your session hours, games, and security deposit before payment.
+            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-white">
+              Step 6: Review &amp; Confirm Booking
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8E97AD] mt-1">
+              Verify your session hours, games, and security deposit before UPI advance payment.
             </p>
           </div>
 
           <div className="glass-panel p-6 sm:p-8 space-y-6 max-w-2xl mx-auto">
-            {/* Session Overview */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-white/5 border border-white/5 text-xs">
               <div>
-                <span className="text-gray-400 block">Duration:</span>
+                <span className="text-[#8E97AD] block">Duration:</span>
                 <span className="font-bold text-white">{selectedHours} Hours</span>
               </div>
               <div>
-                <span className="text-gray-400 block">Start Time:</span>
-                <span className="font-bold text-[#FFB020]">
-                  {selectedSlot?.timeStr} ({selectedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})
+                <span className="text-[#8E97AD] block">Start Time:</span>
+                <span className="font-mono font-bold text-[#FFB020]">
+                  {selectedSlot?.timeStr} (
+                  {selectedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})
                 </span>
               </div>
               <div>
-                <span className="text-gray-400 block">Controllers:</span>
-                <span className="font-bold text-white">{controllerQty + 1} DualSense</span>
+                <span className="text-[#8E97AD] block">Controllers:</span>
+                <span className="font-bold text-white">{controllerQty + 1} Wireless</span>
               </div>
               <div>
-                <span className="text-gray-400 block">Delivery:</span>
+                <span className="text-[#8E97AD] block">Delivery:</span>
                 <span className="font-bold text-[#2EE59D]">FREE ({deliveryArea})</span>
               </div>
             </div>
 
-            {/* Games chosen */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#8E97AD] mb-2">
                 Pre-Installed Games ({selectedGameIds.length}/3):
               </h4>
               <div className="flex flex-wrap gap-2">
-                {INITIAL_GAMES.filter((g) => selectedGameIds.includes(g.id)).map((g) => (
-                  <span
-                    key={g.id}
-                    className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-white flex items-center gap-1.5"
-                  >
-                    <Gamepad2 className="w-3.5 h-3.5 text-[#FFB020]" />
-                    {g.title}
-                  </span>
-                ))}
+                {gamesCatalog
+                  .filter((g) => selectedGameIds.includes(g.id))
+                  .map((g) => (
+                    <span
+                      key={g.id}
+                      className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-white flex items-center gap-1.5"
+                    >
+                      <Gamepad2 className="w-3.5 h-3.5 text-[#FFB020]" />
+                      {g.title}
+                    </span>
+                  ))}
               </div>
             </div>
 
-            {/* Price Breakdown */}
             <div className="pt-4 border-t border-white/10">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#8E97AD] mb-3">
                 Itemized Pricing Breakdown
               </h4>
               <div className="space-y-2 text-xs">
@@ -1023,41 +1105,43 @@ function BookingWizardContent() {
                     <div>
                       <span>{item.label}</span>
                       {item.description && (
-                        <span className="text-[10px] text-gray-500 block">
-                          {item.description}
-                        </span>
+                        <span className="text-[10px] text-gray-500 block">{item.description}</span>
                       )}
                     </div>
-                    <span className="font-semibold text-white">
-                      {item.amount === 0 ? 'FREE' : `₹${item.amount}`}
+                    <span className="font-mono font-semibold text-white">
+                      {item.amount === 0 ? 'FREE' : `₹${item.amount.toLocaleString('en-IN')}`}
                     </span>
                   </div>
                 ))}
               </div>
 
-              {/* ₹100 Booking Token Advance Box */}
               <div className="mt-5 p-4 rounded-2xl bg-black/40 border border-white/10 space-y-3">
-                <div className="flex justify-between items-center text-xs text-gray-400">
-                  <span>Total Rental & Deposit Value:</span>
-                  <span className="font-mono font-bold text-white">₹{priceDetails.grandTotal}</span>
+                <div className="flex justify-between items-center text-xs text-[#8E97AD]">
+                  <span>Total Rental &amp; Deposit Value:</span>
+                  <span className="font-mono font-bold text-white">
+                    ₹{priceDetails.grandTotal.toLocaleString('en-IN')}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center pt-2.5 border-t border-white/10">
                   <div>
-                    <span className="text-sm font-black text-[#2EE59D] block">Booking Advance Due Now:</span>
-                    <span className="text-[10px] text-gray-400">Pay only ₹100 via UPI now to lock & hold your PS5 slot</span>
+                    <span className="text-sm font-black text-[#2EE59D] block">
+                      Booking Advance Due Now:
+                    </span>
+                    <span className="text-[10px] text-[#8E97AD]">
+                      Pay ₹100 via UPI now to lock &amp; hold your PS5 slot
+                    </span>
                   </div>
-                  <span className="text-3xl font-black text-[#2EE59D]">
-                    ₹100
-                  </span>
+                  <span className="font-mono text-3xl font-black text-[#2EE59D]">₹100</span>
                 </div>
                 <div className="flex justify-between items-center text-xs pt-2.5 border-t border-white/5 text-[#22E5FF]">
                   <span>Balance Due at Doorstep Delivery:</span>
-                  <span className="font-mono font-bold">₹{priceDetails.dueAtHandover} (Cash / UPI)</span>
+                  <span className="font-mono font-bold">
+                    ₹{priceDetails.dueAtHandover.toLocaleString('en-IN')} (Cash / UPI)
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Terms checkbox */}
             <div className="p-4 rounded-xl bg-white/5 border border-white/10">
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
@@ -1066,12 +1150,15 @@ function BookingWizardContent() {
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
                   className="w-5 h-5 rounded accent-[#FFB020] mt-0.5"
                 />
-                <div className="text-xs text-gray-300 leading-relaxed">
+                <div className="text-xs text-[#BAC3D6] leading-relaxed">
                   I agree to the{' '}
                   <Link href="/terms" target="_blank" className="text-[#FFB020] underline">
-                    Terms & Conditions
+                    Terms &amp; Conditions
                   </Link>{' '}
-                  of <strong>OO7 Gaming</strong>, confirm that I am 18+ years old, will provide a power point &amp; TV, and understand that the <strong>₹1,000 security deposit</strong> is 100% refunded immediately upon inspection at pickup.
+                  of <strong>OO7 Gaming</strong>, confirm that I am 18+ years old, will provide a
+                  power point &amp; TV/monitor, and understand that the{' '}
+                  <strong>₹{depositAmount.toLocaleString('en-IN')} security deposit</strong> is 100%
+                  refunded upon inspection at pickup.
                 </div>
               </label>
             </div>
@@ -1097,7 +1184,7 @@ function BookingWizardContent() {
           <button
             type="button"
             onClick={nextStep}
-            className="px-7 py-3 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#07090F] font-black text-xs shadow-lg hover:scale-[1.02] flex items-center gap-2 transition-transform"
+            className="px-7 py-3 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#06070B] font-black text-xs shadow-lg hover:scale-[1.02] flex items-center gap-2 transition-transform"
           >
             Continue <ArrowRight className="w-4 h-4" />
           </button>
@@ -1106,7 +1193,7 @@ function BookingWizardContent() {
             type="button"
             onClick={handleFinalSubmit}
             disabled={isSubmitting}
-            className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] text-[#07090F] font-black text-sm shadow-xl hover:scale-[1.03] transition-transform"
+            className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] text-[#06070B] font-black text-sm shadow-xl hover:scale-[1.03] transition-transform"
           >
             {isSubmitting ? 'Holding Reservation...' : 'Hold Slot & Pay ₹100 Advance'}
           </button>
@@ -1114,18 +1201,16 @@ function BookingWizardContent() {
       </div>
 
       {/* Sticky Mobile Price Summary Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[#07090F]/95 backdrop-blur-xl border-t border-white/15 z-40 flex items-center justify-between">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[#06070B]/95 backdrop-blur-xl border-t border-white/15 z-40 flex items-center justify-between">
         <div>
-          <span className="text-[10px] text-gray-400 block">Advance Due Now:</span>
-          <span className="text-lg font-black text-[#2EE59D]">
-            ₹100
-          </span>
+          <span className="text-[10px] text-[#8E97AD] block">Advance Due Now:</span>
+          <span className="font-mono text-lg font-black text-[#2EE59D]">₹100</span>
         </div>
         {currentStep < 6 ? (
           <button
             type="button"
             onClick={nextStep}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#07090F] text-xs font-black shadow-md"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#22E5FF] text-[#06070B] text-xs font-black shadow-md"
           >
             Next Step →
           </button>
@@ -1134,7 +1219,7 @@ function BookingWizardContent() {
             type="button"
             onClick={handleFinalSubmit}
             disabled={isSubmitting}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] text-[#07090F] text-xs font-black shadow-md"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#2EE59D] to-[#22E5FF] text-[#06070B] text-xs font-black shadow-md"
           >
             {isSubmitting ? 'Holding...' : 'Pay ₹100 via UPI'}
           </button>
@@ -1146,7 +1231,9 @@ function BookingWizardContent() {
 
 export default function BookingPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-gray-400">Loading booking wizard...</div>}>
+    <Suspense
+      fallback={<div className="p-12 text-center text-[#8E97AD]">Loading booking wizard...</div>}
+    >
       <BookingWizardContent />
     </Suspense>
   );
